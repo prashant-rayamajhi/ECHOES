@@ -28,6 +28,15 @@ public:
     //終了時にタイマーや登録を解除する。
     virtual void EndPlay(const EEndPlayReason::Type _reason) override;
 
+    //刀身に合わせてオーラを表示する。
+    void BeginBladeAura(UMaterialInterface* _material, class UNiagaraSystem* _mist, float _scale);
+
+    //攻撃終了時に剣の見た目を戻す。
+    void EndBladeAura();
+
+    //表示中の刀身だけに幅と明るさを反映する。
+    void SetBladeGlow(float _width, float _glow);
+
     //剣の攻撃判定を有効にする。
     void BeginHitWindow(float _damageScale = 1.0f, FName _bone = NAME_None, FVector _tip = FVector::ZeroVector, bool _leftBlade = false);
 
@@ -36,6 +45,9 @@ public:
 
     //終了通知を出した手の判定だけを閉じる。
     void EndHand(bool left);
+
+    //この一振りを締めの一撃として扱う。
+    void SetFinishHit(bool _left, bool _finish) { m_hands[_left].m_finishHit = _finish; }
 
     //爆発が回避開始位置まで届いたか調べる。
     bool DodgedBlast(AActor* target, FVector point, float radius, float window) const;
@@ -88,6 +100,10 @@ public:
     //一撃の揺れの強さ。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Impact", meta = (ClampMin = "0", ClampMax = "2"))
     float m_shakeScale = .7f;
+
+    //通知で指定した最後の一撃だけ画面を揺らす。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Impact")
+    bool m_finishShakeOnly = false;
 
     //狙っている相手以外も、剣が直接当たれば判定する。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Combat")
@@ -146,6 +162,9 @@ private:
 
         //攻撃判定の区間内か。
         bool m_bHitWindow = false;
+
+        //締めの一撃として揺れを付けるか。
+        bool m_finishHit = false;
 
         //前回の剣の位置があるか。
         bool m_hasPreviousHit = false;
@@ -212,6 +231,18 @@ private:
     float m_dodgeHalf = 0.f;
 
 private:
+    //オーラを付けた剣と元の重ね描き用マテリアル。
+    TWeakObjectPtr<UMeshComponent> m_auraBlade;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> m_savedOverlay;
+
+    //この一振りで作ったオーラと煙。
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> m_bladeAura;
+
+    TArray<TWeakObjectPtr<class UNiagaraComponent>> m_bladeMist;
+
     //攻撃判定に使う武器のモデル。
     UPROPERTY(Transient)
     TObjectPtr<UMeshComponent> m_weapon;

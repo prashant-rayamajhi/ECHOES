@@ -32,8 +32,75 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
     void EndIntro();
 
+    //包囲された時だけ、通常攻撃後の待ち時間を切り上げる。
+    bool RequestCrowdPush(FName _action);
+
     //ボスの体力と二つの段階を管理する。
     ABossEnemyCharacter();
+
+    //戦闘中に必殺技をため、間合いに入ったら使う。
+    void UpdateUltimate(float _delta);
+
+    //近くの攻めには盾、離れた敵には矢を検討する。
+    void TryTactic(AController* _controller);
+
+    //ボスの矢の攻撃データ。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics")
+    FName m_arrowAction;
+
+    //フェーズ1で二刀の切り札を出せる体力割合。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics", meta = (ClampMin = "0", ClampMax = "1"))
+    float m_dualHealth = .68f;
+
+    //攻めが激しい場合に二刀を早めに抜く幅。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics", meta = (ClampMin = "0", ClampMax = "1"))
+    float m_dualPressure = .25f;
+
+    //フェーズ1で遠距離へ切り替えられる体力割合。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics", meta = (ClampMin = "0", ClampMax = "1"))
+    float m_arrowHealth = .60f;
+
+    //間合いを取り直す退避技。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics")
+    FName m_arrowRetreat;
+
+    //遠距離を狙って退避する間隔。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics", meta = (ClampMin = "1"))
+    float m_arrowRetreatDelay = 9.f;
+
+    //一刀の時に使う、影の盾での反撃。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics")
+    FName m_shieldMove;
+
+    //形、色、大きさをBPで決める影の盾。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boss|Tactics")
+    TObjectPtr<UStaticMeshComponent> m_tacticShield;
+
+    //影の盾を構えている間だけ、盾に火花を出す。
+    virtual const UStaticMeshComponent* GetGuardShield() const override;
+
+    //フェーズと観察結果から、二刀を使えるか調べる。
+    bool CanUseTwoSwords() const;
+
+private:
+    //次に遠距離のために退避してよい時刻。
+    double m_nextArrowRetreat = 0.;
+
+public:
+
+    //本番のボスBPで選んだ必殺技。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Ultimate")
+    FName m_ultimateAction;
+
+    //満タンになるまでの戦闘時間。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Ultimate", meta = (ClampMin = "1"))
+    float m_chargeSeconds = 24.f;
+
+    //画面に渡す必殺技の割合。
+    UPROPERTY(Replicated, BlueprintReadOnly, Category = "Boss|Ultimate")
+    float m_ultimateCharge = 0.f;
+
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& _props) const override;
 
     //間合いを取り直しているか返す。
     virtual bool IsRepositioning() const override;

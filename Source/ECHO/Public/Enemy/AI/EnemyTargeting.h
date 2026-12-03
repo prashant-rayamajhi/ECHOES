@@ -3,6 +3,9 @@
 #include "Components/ActorComponent.h"
 #include "EnemyTargeting.generated.h"
 
+class AEnemyCharacterBase;
+class AGhostCharacter;
+
 //プレイヤーや分身から、狙う相手を選ぶ。
 UCLASS(ClassGroup = (Enemy), meta = (BlueprintSpawnableComponent))
 class ECHO_API UEnemyTargeting : public UActorComponent
@@ -10,7 +13,6 @@ class ECHO_API UEnemyTargeting : public UActorComponent
 	GENERATED_BODY()
 
 public:
-
 	//狙う相手を選ぶ。
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Target")
 	AActor* SelectTarget();
@@ -19,7 +21,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Target")
 	AActor* SelectMinionTarget();
 
+	//指定された秒数だけ、挑発した相手を優先する。
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Enemy|Target")
+	void ApplyTaunt(AActor* _taunter, float _duration);
+
 public:
+	//この敵が挑発を受けるか。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target")
+	bool m_acceptTaunt = true;
+
+	//挑発を破ったプレイヤー本人を優先する秒数。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target", meta = (ClampMin = "0.1"))
+	float m_retaliateTime = 4.f;
 
 	//戦闘開始後、壁の向こうのプレイヤーも追う。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target")
@@ -82,7 +95,46 @@ public:
 	float m_chaseRange = 20000.f;
 
 public:
-
 	//攻撃対象にできる相手か調べる。
 	bool IsCandidate(AActor* _actor) const;
+
+	//生きていて味方として活動中の分身か調べる。
+	static bool IsAvailableClone(const AGhostCharacter* _clone);
+
+	//追跡担当が本体を見ていたら分身に釣られない。
+	bool KeepsPlayerTarget(AActor* _target) const;
+
+	//挑発の期限と相手の状態を確認する。
+	AActor* GetTauntTarget();
+
+	//本人の攻撃で挑発を解除し、反撃を予約する。
+	bool RetaliateAfterHit(AActor* _attacker);
+
+	//挑発か本人への反撃が続いているか。
+	bool HasForcedTarget();
+
+	//戦闘のやり直しに合わせて挑発を解除する。
+	void ClearTaunt();
+
+private:
+	//攻撃中・挑発中・固定相手の優先順を共通にする。
+	AActor* PickTarget(bool _minion);
+
+	//距離と視界から相手を選ぶ。
+	AActor* PickNearby(AEnemyCharacterBase* _enemy);
+
+	//雑魚敵の担当と反撃を見て相手を選ぶ。
+	AActor* PickForFormation(AEnemyCharacterBase* _enemy);
+
+	//反撃の期限内ならプレイヤー本人を返す。
+	AActor* GetRetaliationTarget() const;
+
+	//挑発した相手。消滅を妨げない参照で持つ。
+	TWeakObjectPtr<AActor> m_taunter;
+
+	//挑発が切れる時刻。
+	double m_tauntEnd = 0.;
+
+	//本人を狙い返す期限。
+	double m_retaliateUntil = 0.;
 };

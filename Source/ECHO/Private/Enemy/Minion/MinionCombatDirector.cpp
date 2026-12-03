@@ -1,5 +1,6 @@
 #include "Enemy/Minion/MinionCombatDirector.h"
 #include "Enemy/Minion/MinionFormation.h"
+#include "Enemy/Minion/MinionEnemyCharacter.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
 #include "Enemy/Combat/Defense.h"
 #include "AIController.h"
@@ -7,6 +8,20 @@
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
 #include "Engine/World.h"
+
+//隊列にいる盾役に、攻撃が届く線を調べてもらう。
+bool UMinionCombatDirector::TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy)
+{
+	if (!IsValid(_attacker) || !_ally.IsA<AMinionEnemyCharacter>()) { return false; }
+	for (const auto& item : m_members)
+	{
+		const auto* member = item.Get();
+		auto* guard = member ? Cast<AMinionEnemyCharacter>(member->Enemy()) : nullptr;
+		if (!guard || guard == &_ally) { continue; }
+		if (guard->TryCover(_attacker, _ally, _heavy)) { return true; }
+	}
+	return false;
+}
 
 //本体の担当を残し、同じ分身に集まりすぎないようにする。
 bool UMinionCombatDirector::CanAssignClone(AActor* _enemy, AActor* _player, AActor* _clone, float _range, float _ratio, int32 _limit) const
@@ -34,21 +49,42 @@ bool UMinionCombatDirector::CanAssignClone(AActor* _enemy, AActor* _player, AAct
 //判定に使う幅や待ち時間。
 namespace MinionCombatDirectorTuning
 {
-
 	//状態を更新する間隔。
 	constexpr auto updateDelay = .2;
 	//一回転の角度。
 	constexpr auto fullTurn = 360.f;
-	//待ち時間による優先度の上限。
-	constexpr auto maxWaitBonus = 150.;
-	//待っていた敵を優先する値。
-	constexpr auto waitBonus = 10.;
 	//反撃を優先する値。
 	constexpr auto counterBonus = 100000.f;
 	//隙の確認時間の下限。
 	constexpr auto minGapTime = .1f;
 	//経路を確認する間隔の下限。
 	constexpr auto minPathDelay = .2f;
+	//別の高さにいる敵は同じ場所として数えない。
+	constexpr auto sameFloor = 140.f;
+	//周回時に少し先の位置を目指す。
+	constexpr auto orbitLead = .55f;
+}
+
+//陣形の移動先は、ナビメッシュで補正した後にも重なりを調べる。
+bool UMinionCombatDirector::IsOrbitPointClear(const UMinionFormation& _member, const FVector& _point) const
+{
+	for (const auto& item : m_members)
+	{
+		const auto* other = item.Get();
+		if (!other || other == &_member) { continue; }
+		const auto* enemy = other->Enemy();
+		if (!enemy || !enemy->IsCombatActive()) { continue; }
+
+		const float spacing = FMath::Max(_member.m_slotSpacing, other->m_slotSpacing);
+		const float spacingSq = FMath::Square(spacing);
+		const FVector offset = enemy->GetActorLocation() - _point;
+		if (FMath::Abs(offset.Z) < MinionCombatDirectorTuning::sameFloor && offset.SizeSquared2D() < spacingSq) { return false; }
+
+		if (!other->m_reservedPoint.IsSet()) { continue; }
+		const FVector reserved = other->m_reservedPoint.GetValue() - _point;
+		if (FMath::Abs(reserved.Z) < MinionCombatDirectorTuning::sameFloor && reserved.SizeSquared2D() < spacingSq) { return false; }
+	}
+	return true;
 }
 
 //集団戦を管理する対象に敵を登録する。
@@ -76,7 +112,6 @@ void UMinionCombatDirector::PauseTarget(AActor* _target, float _duration)
 //集団の攻撃役と待機役を更新する。
 void UMinionCombatDirector::Update()
 {
-
 	//現在の時刻。
 	const double now = GetWorld()->GetTimeSeconds();
 	if (now < m_nextUpdate) { return; }
@@ -105,10 +140,11 @@ void UMinionCombatDirector::Update()
 			member->m_hasTurn = false;
 			continue;
 		}
-		if ((!member->m_holdDuel || member->m_counterTurn) && member->m_hasTurn &&
-			!enemy->IsActing() && now - member->m_granted > member->m_turnTimeout)
+		if (member->m_hasTurn && enemy->IsActing()) { member->m_lastAttackTime = now; }
+		const double last = FMath::Max(member->m_granted, member->m_lastAttackTime);
+		if (member->m_hasTurn && now - last > member->m_turnTimeout)
 		{
-			member->ReleaseTurn();
+			member->GiveUpTurn();
 		}
 		groups.FindOrAdd(enemy->m_combatTarget).Add(member);
 	}
@@ -116,13 +152,12 @@ void UMinionCombatDirector::Update()
 	//戦えなくなった担当を外して次の敵に備える。
 	for (auto it = m_duelists.CreateIterator(); it; ++it)
 	{
-
 		//集団戦に参加している敵の情報。
 		auto* member = it.Value().Get();
 
 		//処理の対象となる敵。
 		auto* enemy = member ? member->Enemy() : nullptr;
-		if (!it.Key().IsValid() || !member || !m_members.Contains(member) || !member->m_enabled || !member->m_holdDuel || !enemy || !enemy->IsCombatActive() || enemy->m_combatTarget != it.Key().Get())
+		if (!it.Key().IsValid() || !member || !m_members.Contains(member) || !member->m_enabled || !member->m_holdDuel || !member->m_hasTurn || !enemy || !enemy->IsCombatActive() || enemy->m_combatTarget != it.Key().Get())
 		{
 			it.RemoveCurrent();
 		}
@@ -156,16 +191,44 @@ void UMinionCombatDirector::Update()
 
 		//処理に使う上限。
 		int32 limit = 2;
-		for (int32 i = 0; i < group.Num(); ++i)
+
+		//同じ相手を中心に、仲間同士が重ならない位置を割り当てる。
+		const FVector center = target->GetActorLocation();
+		const int32 groupSize = group.Num();
+		const float slotStep = MinionCombatDirectorTuning::fullTurn / groupSize;
+
+		//今の並び順を保ち、互いの持ち場を横切らずに間隔を広げる。
+		auto angleOf = [&center](const UMinionFormation& _member)
+		{
+			const FVector offset = _member.Enemy()->GetActorLocation() - center;
+			return FMath::RadiansToDegrees(FMath::Atan2(offset.Y, offset.X));
+		};
+		group.StableSort([&angleOf](const UMinionFormation& _a, const UMinionFormation& _b)
+		{
+			return angleOf(_a) < angleOf(_b);
+		});
+		FVector facing = FVector::ZeroVector;
+		float spacing = 0.f;
+		float orbitRate = group[0]->m_orbitRate;
+		for (int32 i = 0; i < groupSize; ++i)
+		{
+			const float angle = angleOf(*group[i]) - slotStep * i;
+			facing += FRotator(0, angle, 0).Vector();
+			spacing = FMath::Max(spacing, group[i]->m_slotSpacing);
+			orbitRate = FMath::Min(orbitRate, group[i]->m_orbitRate);
+		}
+		const float baseAngle = facing.IsNearlyZero() ? angleOf(*group[0]) : facing.Rotation().Yaw;
+		const float minRadius = groupSize > 1 ? spacing / (2.f * FMath::Sin(PI / groupSize)) : 0.f;
+		for (int32 i = 0; i < groupSize; ++i)
 		{
 			//集団戦に参加している敵の情報。
 			auto* member = group[i];
 			limit = FMath::Min(limit, FMath::Clamp(member->m_attackers, 1, 2));
 			if (member->m_hasTurn) { active.Add(member); }
 
-			//方向を決める角度。
-			const float angle = FMath::DegreesToRadians(i * MinionCombatDirectorTuning::fullTurn / group.Num() + now * member->m_orbitRate);
-			member->m_ringGoal = target->GetActorLocation() + FVector(FMath::Cos(angle), FMath::Sin(angle), 0) * member->m_radius;
+			const float angle = baseAngle + slotStep * i + orbitRate * MinionCombatDirectorTuning::orbitLead;
+			const FVector direction = FRotator(0, angle, 0).Vector();
+			member->m_ringGoal = center + direction * FMath::Max(minRadius, member->m_radius);
 		}
 
 		//攻撃を待つ時間。
@@ -271,14 +334,14 @@ void UMinionCombatDirector::Update()
 
 			//隙を見つけてすぐ飛び込まず、続いているか待って確かめる。
 			member->m_gapSince = since < 0. ? now : since;
-			if (!counter && now - member->m_gapSince < FMath::Max(MinionCombatDirectorTuning::minGapTime, member->m_gapTime))
+			if (!active.IsEmpty() && !counter && now - member->m_gapSince < FMath::Max(MinionCombatDirectorTuning::minGapTime, member->m_gapTime))
 			{
 				continue;
 			}
 
 			//現在調べている候補。
 			const double waited = FMath::Max(0., now - member->m_ready);
-			const double waitBonus = FMath::Min(MinionCombatDirectorTuning::maxWaitBonus, waited * MinionCombatDirectorTuning::waitBonus);
+			const double waitBonus = FMath::Min(double(member->m_waitLimit), waited * member->m_waitWeight);
 			const double rank = member->m_nearestFirst ? distance : distance - waitBonus;
 			const float candidate = rank - (counter ? MinionCombatDirectorTuning::counterBonus : 0.f);
 			if (candidate < score)
@@ -308,6 +371,34 @@ void UMinionCombatDirector::Update()
 	}
 }
 
+//相手の近くで戦っている味方を優先して守る。
+AEnemyCharacterBase* UMinionCombatDirector::FindCoverAlly(const AEnemyCharacterBase& _shield, AActor* _target, float _range) const
+{
+	if (!IsValid(_target)) { return nullptr; }
+
+	//盾役の近くにいて、同じ相手と戦える味方だけを選ぶ。
+	const FVector start = _shield.GetActorLocation();
+	const FVector threat = _target->GetActorLocation();
+	const float rangeSq = FMath::Square(_range);
+	float bestDistSq = rangeSq;
+	AEnemyCharacterBase* best = nullptr;
+	for (const auto& member : m_members)
+	{
+		auto* ally = member.IsValid() ? Cast<AMinionEnemyCharacter>(member->Enemy()) : nullptr;
+		if (!ally || ally == &_shield || !ally->IsCombatActive()) { continue; }
+		if (ally->m_stationary || ally->m_role == EMinionRole::Shield) { continue; }
+		if (ally->m_combatTarget != _target || !member->HasTurn()) { continue; }
+
+		const FVector point = ally->GetActorLocation();
+		if (FVector::DistSquared(start, point) > rangeSq) { continue; }
+		const float distSq = FVector::DistSquared(threat, point);
+		if (distSq >= bestDistSq) { continue; }
+		bestDistSq = distSq;
+		best = ally;
+	}
+	return best;
+}
+
 //プレイヤーと戦う担当を解除する。
 void UMinionCombatDirector::ClearPlayerGuard(UMinionFormation* _member)
 {
@@ -328,12 +419,19 @@ AActor* UMinionCombatDirector::GetPlayerGuard(AActor* _player)
 		{
 			//処理の対象となる敵。
 			auto* enemy = member ? member->Enemy() : nullptr;
-			return member && member->m_enabled && enemy && enemy->IsCombatActive() && !enemy->m_stationary && enemy->m_targeting && FVector::Dist2D(enemy->GetActorLocation(), _player->GetActorLocation()) <= enemy->m_targeting->m_range;
+			if (!member || !member->m_enabled || !enemy || !enemy->IsCombatActive()) { return false; }
+
+			//挑発された敵はプレイヤーを追う担当から外す。
+			auto* targeting = enemy->m_targeting.Get();
+			if (enemy->m_stationary || !targeting || targeting->GetTauntTarget()) { return false; }
+
+			//プレイヤーを追える距離か調べる。
+			const float distance = FVector::Dist2D(enemy->GetActorLocation(), _player->GetActorLocation());
+			return distance <= targeting->m_range;
 		};
 
 	if (eligible(m_playerGuard.Get()))
 	{
-
 		//処理の対象となる敵。
 		auto* enemy = m_playerGuard->Enemy();
 		if (enemy->m_combatTarget == _player ||
@@ -368,7 +466,6 @@ AActor* UMinionCombatDirector::GetPlayerGuard(AActor* _player)
 	//生きている敵を、狙っている相手ごとに分ける。
 	for (auto& item : m_members)
 	{
-
 		//集団戦に参加している敵の情報。
 		auto* member = item.Get();
 		if (!eligible(member)) { continue; }

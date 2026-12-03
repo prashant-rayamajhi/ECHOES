@@ -3,6 +3,7 @@
 #include "Components/ActorComponent.h"
 #include "MinionFormation.generated.h"
 class AEnemyCharacterBase;
+class AAIController;
 
 //待機する敵を周囲へ動かし、攻撃の順番を守る。
 UCLASS(ClassGroup = (Enemy), meta = (BlueprintSpawnableComponent))
@@ -29,6 +30,9 @@ public:
     //攻撃役として前に出る準備をする。
     void PrepareAttack() { SetOrbit(false); }
 
+    //担当中でも、攻め終わったり届かなかったりした時は順番を返す。
+    void GiveUpTurn();
+
 public:
     //攻撃してきた相手への反撃を予約する。
     UFUNCTION(BlueprintCallable, Category = "Formation|Counter")
@@ -50,6 +54,9 @@ public:
     //攻撃の順番を受け取った時刻。
     double m_granted = 0.;
 
+    //持ち場を離れて最後に攻撃していた時刻。
+    double m_lastAttackTime = 0.;
+
     //担当とは別に、一回だけ反撃する役か。
     bool m_counterTurn = false;
 
@@ -68,9 +75,25 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation")
     bool m_holdDuel = true;
 
+    //連撃を終えたら、次に近い仲間へ順番を回す。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Timing")
+    bool m_rotateAfterAttack = false;
+
+    //加勢は、相手が攻撃を見せている間に絞る。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Timing")
+    bool m_supportNeedsOpening = true;
+
     //相手に近い敵を優先するか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation")
     bool m_nearestFirst = true;
+
+    //近さだけで選ばない時、待った秒数に応じて順番を早める。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Timing", meta = (ClampMin = "0"))
+    float m_waitWeight = 40.f;
+
+    //遠くで待つ敵を優先しすぎないための上限。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Timing", meta = (ClampMin = "0"))
+    float m_waitLimit = 600.f;
 
     //もう一体の加勢を許すか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Counter")
@@ -94,9 +117,13 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation", meta = (ClampMin = "200"))
     float m_radius = 450.f;
 
-    //相手の周囲を回る速さ。
+    //隊列が周回する速さ。仲間と揃えて使う。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation", meta = (ClampMin = "0", ClampMax = "45"))
     float m_orbitRate = 12.f;
+
+    //包囲中に仲間と離したい距離。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "80", Units = "cm"))
+    float m_slotSpacing = 155.f;
 
     //二体目が攻撃するまでの待ち時間。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation", meta = (ClampMin = "0.2"))
@@ -152,6 +179,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "50"))
     float m_retreatSpeed = 280.f;
 
+    //盾役が味方を探す範囲。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Shield", meta = (ClampMin = "0"))
+    float m_coverRange = 650.f;
+
+    //盾役が味方の前に出る距離。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Shield", meta = (ClampMin = "0"))
+    float m_coverLead = 110.f;
+
+    //味方をかばう位置へ進む速さ。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Shield", meta = (ClampMin = "50"))
+    float m_coverSpeed = 200.f;
+
 protected:
 
     //ゲーム開始時に必要な状態を準備する。
@@ -167,6 +206,14 @@ private:
 
     //相手を向いた周回移動を切り替える。
     void SetOrbit(bool _enabled);
+
+    //相手に盾を向け、味方をかばう位置へ進む。
+    void MoveShield(AAIController& _ai, AEnemyCharacterBase& _enemy);
+
+    //仲間の進路と重ならない、歩ける周回先を探す。
+    bool MoveToOrbitPoint(AAIController& _ai, AEnemyCharacterBase& _enemy, const FVector& _goal);
+
+    friend class UMinionCombatDirector;
 
 private:
 
@@ -199,4 +246,7 @@ private:
 
     //次に周回の移動先を更新する時刻。
     double m_nextMove = 0.;
+
+    //歩いて向かっている周回先。停止したらこの場所を空ける。
+    TOptional<FVector> m_reservedPoint;
 };

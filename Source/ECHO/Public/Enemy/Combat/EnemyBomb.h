@@ -38,6 +38,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb")
     bool m_explodeOnHit = true;
 
+    //矢として飛ばし、接触した相手だけにダメージを与える。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
+    bool m_directShot = false;
+
     //確認用の判定を表示するか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb|Debug")
     bool m_debugHit = false;
@@ -74,6 +78,18 @@ public:
     //爆発に使うエフェクト。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb")
     TObjectPtr<UNiagaraSystem> m_explosion;
+
+    //矢が出る瞬間に弾の根元で再生する。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|FX")
+    TObjectPtr<UNiagaraSystem> m_arrowRelease;
+
+    //矢でダメージが入った場所に再生する。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|FX")
+    TObjectPtr<UNiagaraSystem> m_arrowHit;
+
+    //発射のエフェクトの大きさ。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|FX")
+    FVector m_releaseScale = FVector(.25f);
 
     //エフェクトの大きさ。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb")
@@ -119,6 +135,14 @@ private:
     //爆発のエフェクトを表示する。
     UFUNCTION(NetMulticast, Unreliable)
     void ShowExplosion(FVector point);
+
+    //矢が出た位置と向きを画面に伝える。
+    UFUNCTION(NetMulticast, Unreliable)
+    void ShowArrowRelease(FVector point, FRotator direction);
+
+    //矢が触れた面とダメージの有無を画面に伝える。
+    UFUNCTION(NetMulticast, Unreliable)
+    void ShowArrowImpact(FVector point, FVector normal, bool damaged);
 
 private:
     //処理や攻撃の元となる対象。

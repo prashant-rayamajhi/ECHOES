@@ -40,6 +40,14 @@ public:
     //敵に共通する体力、攻撃、移動を管理する。
     AEnemyCharacterBase();
 
+    //死亡後に体と装備を消す素材。
+    UPROPERTY(EditDefaultsOnly, Category = "Enemy|Death")
+    TObjectPtr<UMaterialInterface> m_deathMaterial;
+
+    //死亡後の消え方は敵BPで調整する。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Death")
+    TObjectPtr<class UEnemyDeathFade> m_deathFade;
+
     //地面に着いた時だけ着地音を鳴らす。
     virtual void Landed(const FHitResult& _hit) override;
 
@@ -60,6 +68,9 @@ public:
 
     //相手の攻撃や移動を観察する。
     virtual void ObserveTarget(AActor* _target) {}
+
+    //構えている盾があれば命中演出に使う。
+    virtual const class UStaticMeshComponent* GetGuardShield() const { return nullptr; }
 
     //状況に合わせて次のコンボを選ぶ。
     static FName SelectComboBranch(const FEnemyActionData& _action, bool _hit, bool _blocked);
@@ -297,6 +308,12 @@ protected:
     //終了時にタイマーや登録を解除する。
     virtual void EndPlay(const EEndPlayReason::Type _reason) override;
 
+    //旧BPの寿命タイマーでも消滅演出を途中で切らない。
+    virtual void LifeSpanExpired() override;
+
+    //死亡動作の最後の姿を残す時間。
+    virtual float GetDeathHold() const { return 0.f; }
+
     //体力がなくなった時の処理を行う。
     virtual void HandleHealthDepleted();
 
@@ -305,6 +322,9 @@ protected:
 
     //状況に合わせて攻撃の選びやすさを返す。
     virtual float GetActionWeightMultiplier(const FEnemyActionData& _action) const { return 1.0f; }
+
+    //相手に合わせて必殺技の出やすさを変える。
+    virtual float GetSpecialAttackChanceScale() const { return 1.f; }
 
     //ガードした時も攻撃してきた相手を知らせる。
     virtual void OnAttackReceived(AActor* _attacker) {}
@@ -320,6 +340,9 @@ protected:
 
     //攻撃終了後の次の行動を準備する。
     virtual void OnAttackFinished() {}
+
+    //ジャスト回避された結果を敵の判断へ渡す。
+    virtual void OnPerfectDodge(AActor* _target) {}
 
     //体力の変化を受けて死亡などを確認する。
     void HealthChanged(const FOnAttributeChangeData& _data);
@@ -352,11 +375,15 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Enemy|Movement")
     bool m_findRetreatAngle = false;
 
+    //真後ろが塞がった時に試す角度。上から順に調べる。
+    UPROPERTY(EditDefaultsOnly, Category = "Enemy|Movement", meta = (DisplayName = "Retreat Angles (Degrees)"))
+    TArray<float> m_retreatAngles = {-45.f, 45.f, -67.5f, 67.5f};
+
     //攻撃を使う条件がそろっているか調べる。
     bool CanUseAction(int32 _actionIndex, float _distance = -1.0f) const;
 
     //次のコンボの設定を探す。
-    int32 FindComboAction(FName _actionId) const;
+    int32 FindComboAction(FName _actionId, bool _allowGuard = false) const;
 
 protected:
     //変更前の移動速度。

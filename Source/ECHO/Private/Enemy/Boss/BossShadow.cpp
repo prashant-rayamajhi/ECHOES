@@ -1,5 +1,7 @@
 #include "Enemy/Boss/BossShadow.h"
 #include "Enemy/Audio/EnemyAudio.h"
+#include "Enemy/Core/EnemyData.h"
+#include "Animation/AnimMontage.h"
 #include "Enemy/Combat/Combat.h"
 #include "Enemy/Boss/BossShadowSummon.h"
 #include "Enemy/Boss/BossApproach.h"
@@ -16,7 +18,6 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Components/CapsuleComponent.h"
 #include "Ghost/GhostCharacter/GhostCharacter.h"
-#include "Ghost/GhostEnemy/GhostEnemyComponent.h"
 #include "EngineUtils.h"
 
 //オーラの素材や位置はBPから設定する。
@@ -128,8 +129,8 @@ bool ABossShadow::IsActionAllowed(const FEnemyActionData& _action) const
 	{
 		return false;
 	}
-    //連携の最初は、ガードや退避ではなく攻撃から始める。
-    if (m_join && m_actionSerial == 0 && _action.m_damage <= 0.f) { return false; }
+	//連携の最初は、ガードや退避ではなく攻撃から始める。
+	if (m_join && m_actionSerial == 0 && _action.m_damage <= 0.f) { return false; }
 	return !m_fading && (!data || data->m_phaseTwoActions.IsEmpty() || data->m_phaseTwoActions.Contains(_action.m_actionId));
 }
 
@@ -176,18 +177,13 @@ AActor* ABossShadow::FindClone() const
 {
 	AActor* target = nullptr;
 	float best = FMath::Square(m_cloneRange);
+	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
 	for (TActorIterator<AGhostCharacter> it(GetWorld()); it; ++it)
 	{
 		auto* ghost = *it;
-		if (!ghost->EnemyComponent || ghost->IsHidden() || !ghost->CanBeDamaged()) { continue; }
-		const auto state = ghost->EnemyComponent->GetLifecycleState();
-		if (state != EGhostLifecycleState::Friendly && state != EGhostLifecycleState::Warning)
-		{
-			continue;
-		}
+		if (!UEnemyTargeting::IsAvailableClone(ghost)) { continue; }
 
 		//もう一体の影が受け持つ分身は選ばない。
-		const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
 		bool taken = false;
 		if (boss && boss->m_summon)
 		{
@@ -214,7 +210,13 @@ AActor* ABossShadow::FindClone() const
 //倒された影は立ち上がらずに消える。
 void ABossShadow::HandleHealthDepleted()
 {
+	if (m_fading) { return; }
 	FadeOut();
+	if (m_definition && m_definition->m_deathMontage)
+	{
+		const float rate = FMath::Max(UE_SMALL_NUMBER, FMath::Abs(m_definition->m_deathMontage->RateScale));
+		m_fadeAge = -PlayAnimMontage(m_definition->m_deathMontage) / rate;
+	}
 }
 
 //攻撃と移動を止め、当たり判定を消す。
@@ -222,6 +224,7 @@ void ABossShadow::FadeOut()
 {
 	if (m_fading) { return; }
 	m_fading = true;
+	m_fadeFrom = FMath::Clamp(m_lastFade, 0.f, 1.f);
 	if (m_audio) { m_audio->Play(EEnemySound::Fade, GetActorLocation()); }
 	PlaySmoke();
 	m_aura->Deactivate();
@@ -265,8 +268,9 @@ void ABossShadow::Tick(float _delta)
 	if (HasAuthority() && !m_fading)
 	{
 		AActor* target = m_targeting->SelectTarget();
+		const bool forced = m_targeting->HasForcedTarget();
 		const double now = GetWorld()->GetTimeSeconds();
-		if (!Cast<AGhostCharacter>(target) && (!target || now >= m_nextSearch))
+		if (!forced && !Cast<AGhostCharacter>(target) && (!target || now >= m_nextSearch))
 		{
 			m_nextSearch = now + FMath::Max(.05f, m_searchDelay);
 			if (auto* clone = FindClone())
@@ -298,17 +302,28 @@ void ABossShadow::Tick(float _delta)
 			if (!RequestAction(m_strikeId)) { RequestAction(); }
 		}
 	}
-	if (HasAuthority() && !m_fading && (m_age >= m_life || !m_targeting->SelectTarget()))
+	if (HasAuthority() && !m_fading)
 	{
-		FadeOut();
+		//挑発を受けた影は、担当の分身が消えても挑発が続く間は残る。
+		const bool hasTarget = m_targeting->GetTauntTarget() || m_targeting->SelectTarget();
+		if (m_age >= m_life || !hasTarget) { FadeOut(); }
 	}
-	if (m_fading) { m_fadeAge += _delta; }
+	if (m_fading)
+	{
+		//出現中に倒された影は、死亡動作の間も元の速さで姿を現す。
+		if (m_fadeAge < 0.f)
+		{
+			const float rise = _delta / FMath::Max(UE_SMALL_NUMBER, m_riseTime);
+			m_fadeFrom = FMath::Min(1.f, m_fadeFrom + rise);
+		}
+		m_fadeAge += _delta;
+	}
 
 	//出現中は濃くし、消滅中は薄くする。
 	const float age = m_fading ? m_fadeAge : FMath::Max(0.f, m_age - m_showDelay);
 	const float duration = m_fading ? m_fadeTime : m_riseTime;
 	const float progress = FMath::Clamp(age / FMath::Max(UE_SMALL_NUMBER, duration), 0.f, 1.f);
-	const float fade = m_fading ? 1.f - progress : progress;
+	const float fade = m_fading ? m_fadeFrom * (1.f - progress) : progress;
 	SetFade(fade);
 	if (HasAuthority() && m_fading && m_fadeAge >= m_fadeTime)
 	{

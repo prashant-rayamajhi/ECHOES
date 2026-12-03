@@ -2,10 +2,13 @@
 #include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Combat/Combat.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
+#include "Enemy/AI/EnemyTargeting.h"
+#include "Enemy/Combat/EnemyHitEffect.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Player/CombatComponent.h"
 
 #include "TimerManager.h"
@@ -67,9 +70,21 @@ void AEnemyBomb::Launch(AEnemyCharacterBase* _source, AActor* _target, FVector _
 	m_source = _source;
 	m_dodgeWindow = _source ? _source->GetDefenseWindow(EDefenseResult::PerfectDodge) : 0.f;
 	m_target = _target;
+	if (m_directShot && IsValid(_target))
+	{
+		//プレイヤーや分身の専用コリジョンにも矢を当てる。
+		const auto* root = Cast<UPrimitiveComponent>(_target->GetRootComponent());
+		if (root) { m_collision->SetCollisionResponseToChannel(root->GetCollisionObjectType(), ECR_Block); }
+	}
 	m_damage = FMath::Max(0.f, _damage);
 	m_unblockable = _unblockable;
 	m_move->Velocity = _velocity;
+
+	//モンタージュから矢を出した瞬間に演出を合わせる。
+	if (HasAuthority() && m_directShot && m_arrowRelease)
+	{
+		ShowArrowRelease(GetActorLocation(), _velocity.Rotation());
+	}
 }
 
 //弾が触れた場所で着弾処理を行う。
@@ -89,6 +104,15 @@ void AEnemyBomb::Landed(const FHitResult& _hit, const FVector& _velocity)
 	const FVector hitPoint = _hit.bStartPenetrating ? GetActorLocation() : FVector(_hit.ImpactPoint);
 	m_groundPoint = hitPoint + _hit.ImpactNormal * EnemyBombTuning::hitOffset;
 	m_groundNormal = _hit.ImpactNormal;
+
+	//矢は地面や壁で止まり、爆風を発生させない。
+	if (m_directShot)
+	{
+		auto* source = m_source.Get();
+		m_target = source && source->m_targeting->IsCandidate(_hit.GetActor()) ? _hit.GetActor() : nullptr;
+		Explode();
+		return;
+	}
 
 	//即時爆発の設定なら、待ち時間を挟まず爆発する。
 	if (m_explodeOnHit)
@@ -120,13 +144,16 @@ void AEnemyBomb::Explode()
 	//狙っている相手。
 	auto* target = m_target.Get();
 	auto* source = m_source.Get();
+	bool damaged = false;
 	const bool perfect = IsValid(target) && source && source->m_combat &&
 		source->m_combat->DodgedBlast(target, point, m_radius, m_dodgeWindow);
 	if (perfect && target->GetClass()->ImplementsInterface(UEBDefenseFeedback::StaticClass()))
 	{
 		IEBDefenseFeedback::Execute_AttackDefended(target, source, EDefenseResult::PerfectDodge);
 	}
-	if (!perfect && IsValid(target) && target->CanBeDamaged() && FVector::DistSquared(point, target->GetActorLocation()) <= FMath::Square(FMath::Max(1.f, m_radius)))
+	const bool inRange = IsValid(target) && (m_directShot ||
+		FVector::DistSquared(point, target->GetActorLocation()) <= FMath::Square(FMath::Max(1.f, m_radius)));
+	if (!perfect && inRange && target->CanBeDamaged())
 	{
 
 		//進行方向の障害物の情報。
@@ -154,25 +181,31 @@ void AEnemyBomb::Explode()
 		//障害物や有効な防御がない相手だけにダメージを与える。
 		if (!blocked && !dodge && !defended)
 		{
-			if (source && m_unblockable && defense == EDefenseResult::Guard) 
-			{ 
-				source->TargetGuardBroken(target); 
+			if (source && m_unblockable && defense == EDefenseResult::Guard)
+			{
+				source->TargetGuardBroken(target);
 			}
 
 			//爆発を起こした敵と、この弾を防げるかをダメージに渡す。
 			auto* controller = source ? source->GetController() : nullptr;
 			const auto damageType = m_unblockable ? UEBUnblockableDamageType::StaticClass() : UEBCombatDamageType::StaticClass();
-			UGameplayStatics::ApplyDamage(target, m_damage, controller, source, damageType);
+			const float damage = UGameplayStatics::ApplyDamage(target, m_damage, controller, source, damageType);
+			damaged = damage > 0.f;
+			if (damaged && m_directShot && source)
+			{
+				if (m_arrowHit && source->m_audio) { source->m_audio->Play(EEnemySound::Hit, point); }
+				if (!m_arrowHit && source->m_hitFx) { source->m_hitFx->ShowStrike(point, m_groundNormal); }
+			}
 		}
 	}
 
 	//爆発の見た目を出して弾を片付ける。
-	if (source && source->m_audio) { source->m_audio->Play(EEnemySound::Blast, point); }
+	if (!m_directShot && source && source->m_audio) { source->m_audio->Play(EEnemySound::Blast, point); }
+	if (m_directShot) { ShowArrowImpact(point, m_groundNormal, damaged); }
 	ShowExplosion(point);
 	if (m_debugHit)
 	{
-		UE_LOG(LogTemp, Display, TEXT("EnemyBomb Burst %s time=%.3f"), *GetName(),
-			GetWorld()->GetTimeSeconds());
+		UE_LOG(LogTemp, Display, TEXT("EnemyBomb Burst %s time=%.3f"), *GetName(), GetWorld()->GetTimeSeconds());
 	}
 	Destroy();
 }
@@ -181,6 +214,22 @@ void AEnemyBomb::Explode()
 void AEnemyBomb::ShowExplosion_Implementation(FVector _point)
 {
 	if (GetNetMode() != NM_DedicatedServer) { BurstAt(_point); }
+}
+
+//矢を出した場所だけに短い光を出す。
+void AEnemyBomb::ShowArrowRelease_Implementation(FVector _point, FRotator _direction)
+{
+	if (!m_arrowRelease || GetNetMode() == NM_DedicatedServer) { return; }
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_arrowRelease, _point, _direction, m_releaseScale);
+}
+
+//ダメージが入った時と矢が遮られた時で効果を変える。
+void AEnemyBomb::ShowArrowImpact_Implementation(FVector _point, FVector _normal, bool _damaged)
+{
+	if (GetNetMode() == NM_DedicatedServer) { return; }
+	auto* effect = _damaged ? m_arrowHit.Get() : m_explosion.Get();
+	if (!effect) { return; }
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, effect, _point, _normal.Rotation(), m_fxScale);
 }
 
 //終了時にタイマーや登録を解除する。

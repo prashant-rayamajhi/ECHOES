@@ -15,29 +15,30 @@
 namespace
 {
 	//道が途切れた時は、体が通り、足が着く方向だけ一歩進む。
-	void FollowFloor(ABossEnemyCharacter& boss, const AActor& target)
+	void FollowFloor(ABossEnemyCharacter& _boss, const AActor& _target, const TArray<float>& _angles)
 	{
-		auto* move = boss.GetCharacterMovement();
-		const auto* capsule = boss.GetCapsuleComponent();
+		auto* move = _boss.GetCharacterMovement();
+		const auto* capsule = _boss.GetCapsuleComponent();
 		const float radius = capsule->GetScaledCapsuleRadius();
 		const float half = capsule->GetScaledCapsuleHalfHeight();
-		const FVector center = boss.GetActorLocation();
-		const FVector forward = (target.GetActorLocation() - center).GetSafeNormal2D();
+		const FVector center = _boss.GetActorLocation();
+		const FVector forward = (_target.GetActorLocation() - center).GetSafeNormal2D();
 		const FVector step = FVector::UpVector * move->MaxStepHeight;
 		const FVector feet = center - FVector::UpVector * half;
 		const auto shape = FCollisionShape::MakeCapsule(radius, half);
-		FCollisionQueryParams query(SCENE_QUERY_STAT(BossApproachFloor), false, &boss);
+		FCollisionQueryParams query(SCENE_QUERY_STAT(BossApproachFloor), false, &_boss);
+		auto* world = _boss.GetWorld();
 
-		for (const float angle : { 0.f, 40.f, -40.f, 75.f, -75.f })
+		//相手への正面から、設定した角度だけずらして歩ける床を調べる。
+		for (const float angle : _angles)
 		{
 			const FVector direction = forward.RotateAngleAxis(angle, FVector::UpVector);
 			const FVector ahead = direction * radius;
 			FHitResult floor;
-			auto* world = boss.GetWorld();
 			if (!world->LineTraceSingleByChannel(floor, feet + ahead + step, feet + ahead - step, ECC_Pawn, query)) { continue; }
 			if (!move->IsWalkable(floor) || Cast<APawn>(floor.GetActor())) { continue; }
 			if (world->SweepTestByChannel(center + step, center + step + ahead, FQuat::Identity, ECC_Pawn, shape, query)) { continue; }
-			boss.AddMovementInput(direction);
+			_boss.AddMovementInput(direction);
 			return;
 		}
 	}
@@ -224,7 +225,7 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 	const bool outsideReach = distance > boss->GetMeleeDistance() + move->MaxStepHeight;
 	if (outsideReach && !boss->m_stationary && ai->GetMoveStatus() == EPathFollowingStatus::Idle && boss->CanDecide())
 	{
-		if (boss->GetPendingComboId().IsNone() && ai->LineOfSightTo(target)) { FollowFloor(*boss, *target); }
+		if (boss->GetPendingComboId().IsNone() && ai->LineOfSightTo(target)) { FollowFloor(*boss, *target, m_floorAngles); }
 	}
 
 	//全力走りの条件で追跡中か。

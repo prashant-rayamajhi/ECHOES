@@ -1,6 +1,7 @@
 #include "Enemy/Animation/BossAnimation.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
 #include "Enemy/Combat/Combat.h"
+#include "Enemy/Boss/BossEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -52,6 +53,7 @@ void UBossCombatWindow::NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequence
 	if (m_window == EBossWindow::Damage)
 	{
 		enemy->m_combat->BeginHitWindow(m_damageScale, m_hitBone, m_tipOffset, m_leftBlade);
+		enemy->m_combat->SetFinishHit(m_leftBlade, m_finishHit);
 	}
 
 	if (m_window == EBossWindow::DodgeInvulnerability)
@@ -59,7 +61,16 @@ void UBossCombatWindow::NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequence
 		enemy->m_combat->m_bInvulnerable = true;
 	}
 
-	if (m_window == EBossWindow::Guard) { enemy->m_combat->m_bGuarding = true; }
+	if (m_window == EBossWindow::Guard)
+	{
+		enemy->m_combat->m_bGuarding = true;
+		auto* boss = Cast<ABossEnemyCharacter>(enemy);
+		const auto* action = enemy->GetActiveAction();
+		if (boss && action && boss->m_shieldMove == action->m_actionId)
+		{
+			boss->m_tacticShield->SetVisibility(true);
+		}
+	}
 }
 
 //通知の区間を出た時の処理を行う。
@@ -78,7 +89,11 @@ void UBossCombatWindow::NotifyEnd(USkeletalMeshComponent* _mesh, UAnimSequenceBa
 		enemy->m_combat->m_bInvulnerable = false;
 	}
 
-	if (m_window == EBossWindow::Guard) { enemy->m_combat->m_bGuarding = false; }
+	if (m_window == EBossWindow::Guard)
+	{
+		enemy->m_combat->m_bGuarding = false;
+		if (auto* boss = Cast<ABossEnemyCharacter>(enemy)) { boss->m_tacticShield->SetVisibility(false); }
+	}
 }
 
 //アニメーションの指定位置で処理を呼ぶ。
@@ -121,8 +136,7 @@ void UBossRecovery::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 }
 
 //通知の区間内で移動を更新する。
-void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _anim,
-	float _delta, const FAnimNotifyEventReference& _reference)
+void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _anim, float _delta, const FAnimNotifyEventReference& _reference)
 {
 	Super::NotifyTick(_mesh, _anim, _delta, _reference);
 
@@ -152,7 +166,6 @@ void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 	FVector velocity = FVector::ZeroVector;
 	if (IsValid(enemy->m_combatTarget))
 	{
-
 		//前回からの経過時間や値の差。
 		FVector delta = enemy->m_combatTarget->GetActorLocation() - enemy->GetActorLocation();
 
@@ -165,8 +178,7 @@ void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 }
 
 //本体のメッシュだけに合図する。
-void UBossLeftSword::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _anim,
-	const FAnimNotifyEventReference& _ref)
+void UBossLeftSword::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _anim, const FAnimNotifyEventReference& _ref)
 {
 	Super::Notify(_mesh, _anim, _ref);
 	auto* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;

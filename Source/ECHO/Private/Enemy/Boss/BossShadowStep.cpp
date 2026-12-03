@@ -25,37 +25,9 @@ namespace
 	constexpr float floorGap = 3.f;
 	//候補の近くから歩ける床を探す幅。
 	constexpr float floorSearch = 60.f;
-
-	//床を探し、その上に体が入るか調べる。
-	bool Landing(ACharacter& _who, const FVector& _near, const AActor* _other, FVector& _spot)
-	{
-		auto* world = _who.GetWorld();
-		auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(world);
-		if (!nav) { return false; }
-
-		//キャラの背の高さに合わせて歩ける床を探す。
-		const auto* capsule = _who.GetCapsuleComponent();
-		const float height = capsule->GetScaledCapsuleHalfHeight();
-		const FVector extent(floorSearch, floorSearch, height + floorSearch);
-		FNavLocation floor;
-		if (!nav->ProjectPointToNavigation(_near, floor, extent)) { return false; }
-
-		//入れ替わる二人を除いて、実際の床の傾きを調べる。
-		FCollisionQueryParams query(SCENE_QUERY_STAT(ShadowLanding), false, &_who);
-		query.AddIgnoredActor(_other);
-		const FVector up = FVector::UpVector * height;
-		const FVector start = floor.Location + up;
-		const FVector end = floor.Location - up;
-		FHitResult hit;
-		if (!world->LineTraceSingleByChannel(hit, start, end, ECC_WorldStatic, query)) { return false; }
-		if (!_who.GetCharacterMovement()->IsWalkable(hit)) { return false; }
-
-		//体と同じ形で壁や他の敵に当たらないことを確認する。
-		_spot = hit.ImpactPoint + FVector::UpVector * (height + floorGap);
-		const auto body = capsule->GetCollisionShape();
-		const auto profile = capsule->GetCollisionProfileName();
-		return !world->OverlapBlockingTestByProfile(_spot, FQuat::Identity, profile, body, query);
-	}
+	//元の場所に戻れない時に試す方向の数と間隔。
+	constexpr int32 returnDirections = 8;
+	constexpr float returnAngleStep = 360.f / returnDirections;
 
 	//交代の前に移動指示と実際の速度を止める。
 	void StopWalk(ACharacter& _who)
@@ -69,21 +41,6 @@ namespace
 	{
 		const auto* path = UNavigationSystemV1::FindPathToLocationSynchronously(&_boss, _place, _target, &_boss);
 		return path && path->IsValid() && !path->IsPartial();
-	}
-
-	//本体がいた場所に影を置けない時は、周りの八方向を試す。
-	bool FindReturn(ABossEnemyCharacter& _boss, ABossShadow& _shadow, const FVector& _arrival, FVector& _spot)
-	{
-		const FVector from = _boss.GetActorLocation();
-		if (Landing(_shadow, from, &_boss, _spot)) { return FVector::Dist2D(_arrival, _spot) >= swapGap; }
-
-		for (int side = 0; side < 8; ++side)
-		{
-			const FVector dir = FVector::ForwardVector.RotateAngleAxis(side * 45.f, FVector::UpVector);
-			if (!Landing(_shadow, from + dir * swapGap, &_boss, _spot)) { continue; }
-			if (FVector::Dist2D(_arrival, _spot) > swapGap) { return true; }
-		}
-		return false;
 	}
 
 	//攻撃、抜刀、退避、段差移動を途中で止めない。
@@ -129,6 +86,55 @@ namespace
 		const FVector direction = _target->GetActorLocation() - _who.GetActorLocation();
 		_who.SetActorRotation(direction.GetSafeNormal2D().Rotation());
 	}
+}
+
+//歩ける床を探し、その上にキャラクターの体が入るか調べる。
+bool UBossShadowSummon::FindLanding(const ACharacter& _body, const FVector& _near, float _width, const AActor* _other, FVector& _spot) const
+{
+	auto* world = GetWorld();
+	auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(world);
+	if (!nav) { return false; }
+
+	//キャラの背の高さに合わせて歩ける床を探す。
+	const auto* capsule = _body.GetCapsuleComponent();
+	const float height = capsule->GetScaledCapsuleHalfHeight();
+	const FVector extent(_width, _width, height + _width);
+	FNavLocation floor;
+	if (!nav->ProjectPointToNavigation(_near, floor, extent)) { return false; }
+
+	//本体と影を除いて、実際の床の傾きを調べる。
+	FCollisionQueryParams query(SCENE_QUERY_STAT(ShadowLanding), false, &_body);
+	query.AddIgnoredActor(_other);
+	const FVector up = FVector::UpVector * height;
+	const FVector start = floor.Location + up;
+	const FVector end = floor.Location - up;
+	FHitResult hit;
+	if (!world->LineTraceSingleByChannel(hit, start, end, ECC_WorldStatic, query)) { return false; }
+	if (!_body.GetCharacterMovement()->IsWalkable(hit)) { return false; }
+
+	//壁や他の敵に体が重ならない場所だけを使う。
+	_spot = hit.ImpactPoint + FVector::UpVector * (height + floorGap);
+	const auto shape = capsule->GetCollisionShape();
+	const auto profile = capsule->GetCollisionProfileName();
+	return !world->OverlapBlockingTestByProfile(_spot, FQuat::Identity, profile, shape, query);
+}
+
+//本体がいた場所に影を置けない時は、周りの八方向を試す。
+bool UBossShadowSummon::FindReturn(ABossEnemyCharacter& _boss, ABossShadow& _shadow, const FVector& _arrival, FVector& _spot) const
+{
+	const FVector from = _boss.GetActorLocation();
+	if (FindLanding(_shadow, from, floorSearch, &_boss, _spot)) { return FVector::Dist2D(_arrival, _spot) >= swapGap; }
+
+	//場所の周りを45度ずつ回り、離れて立てる床を探す。
+	for (int32 i = 0; i < returnDirections; ++i)
+	{
+		const float angle = i * returnAngleStep;
+		const FVector dir = FVector::ForwardVector.RotateAngleAxis(angle, FVector::UpVector);
+		const FVector near = from + dir * swapGap;
+		if (!FindLanding(_shadow, near, floorSearch, &_boss, _spot)) { continue; }
+		if (FVector::Dist2D(_arrival, _spot) > swapGap) { return true; }
+	}
+	return false;
 }
 
 //交代の動作中か、安全な距離で休んでいるか調べる。
@@ -224,18 +230,15 @@ bool UBossShadowSummon::TryStep(ABossEnemyCharacter& _boss, double _now)
 	{
 		if (!IsValid(shadow) || !shadow->IsCombatActive() || shadow->IsActing()) { continue; }
 		if (!shadow->GetCharacterMovement()->IsMovingOnGround()) { continue; }
-        //退避用の影も、姿が現れる前には交換しない。
-        if (IsWaitingForSwap(shadow) && !shadow->CanRelay()) { continue; }
-		if (!IsWaitingForSwap(shadow))
-		{
-			if (relay && !shadow->CanRelay()) { continue; }
-			if (!relay && shadow->IsRepositioning()) { continue; }
-		}
+		//退避用の影も、姿が現れる前には交換しない。
+		const bool needsRelay = relay || IsWaitingForSwap(shadow);
+		if (needsRelay && !shadow->CanRelay()) { continue; }
+		if (!needsRelay && shadow->IsRepositioning()) { continue; }
 		if (followOnly && shadow->m_combatTarget != target) { continue; }
 
 		//本体と影の両方に立つ場所があり、相手まで戻れる影だけを選ぶ。
 		FVector nextPlace, nextReturn;
-		if (!Landing(_boss, shadow->GetActorLocation(), shadow, nextPlace)) { continue; }
+		if (!FindLanding(_boss, shadow->GetActorLocation(), floorSearch, shadow, nextPlace)) { continue; }
 		if (!FindReturn(_boss, *shadow, nextPlace, nextReturn)) { continue; }
 		const float next = FVector::Dist2D(nextPlace, targetPos);
 		if (panic && !stuck && next < retreatDistance) { continue; }
@@ -287,14 +290,15 @@ bool UBossShadowSummon::SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _t
 	const float distance = FVector::Dist2D(from, targetPos);
 	const float retreat = FMath::Max(distance + m_retreatGain, m_spawnRange);
 
-	//横が壁なら斜めや後方を試す。退避なら遠ざかる向きを先に試す。
-	for (const float turn : {90.f, -90.f, 135.f, -135.f, 180.f, 45.f, -45.f, 0.f})
+	//通常は横から試す。退避では候補全体を回し、後方から探し始める。
+	const float turn = _panic ? m_escapeTurn : 0.f;
+	for (const float offset : m_escapeAngles)
 	{
-		const float angle = _panic ? turn + 90.f : turn;
+		const float angle = offset + turn;
 		const FVector aim = forward.RotateAngleAxis(angle, FVector::UpVector);
 		const FVector near = from + aim * m_spawnRange;
 		FVector place;
-		if (!Landing(_boss, near, nullptr, place)) { continue; }
+		if (!FindLanding(_boss, near, floorSearch, nullptr, place)) { continue; }
 		if (FVector::Dist2D(from, place) < swapGap) { continue; }
 		if (_panic && FVector::Dist2D(place, targetPos) < retreat) { continue; }
 		if (!HasPath(_boss, place, targetPos)) { continue; }

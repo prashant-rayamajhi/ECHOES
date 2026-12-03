@@ -3,6 +3,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "MinionCombatDirector.generated.h"
 class UMinionFormation;
+class AEnemyCharacterBase;
 
 //同じ相手を狙う敵の攻撃人数を決める。
 UCLASS()
@@ -23,6 +24,15 @@ public:
 
     //集団の攻撃役と待機役を更新する。
     void Update();
+
+    //他の敵の位置や移動先と重ならないか調べる。
+    bool IsOrbitPointClear(const UMinionFormation& _member, const FVector& _point) const;
+
+    //攻撃線に入っている盾役が、その一撃を引き受けられるか調べる。
+    bool TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy);
+
+    //同じ相手と戦っている、盾で守れる範囲の味方を探す。
+    AEnemyCharacterBase* FindCoverAlly(const AEnemyCharacterBase& _shield, AActor* _target, float _range) const;
 
     //プレイヤーと戦う担当の敵を返す。
     AActor* GetPlayerGuard(AActor* _player);

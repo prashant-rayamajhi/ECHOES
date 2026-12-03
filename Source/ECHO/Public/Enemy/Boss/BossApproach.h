@@ -109,6 +109,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Approach|Run", meta = (ClampMin = "1"))
     float m_speedChange = 400.f;
 
+    //正面からどれだけずらして床を探すか。上から順に試す。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Approach|Run", meta = (DisplayName = "Floor Search Angles (Degrees)"))
+    TArray<float> m_floorAngles = {0.f, 40.f, -40.f, 75.f, -75.f};
+
 private:
     //抜刀の状態に合わせて刀の表示を切り替える。
     UFUNCTION()

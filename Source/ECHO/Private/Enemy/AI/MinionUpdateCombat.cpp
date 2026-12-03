@@ -3,10 +3,8 @@
 
 #include "Enemy/AI/BossAIController.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
-#include "Enemy/Core/EnemyTraversal.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
-#include "Enemy/Combat/Defense.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 
@@ -20,6 +18,7 @@
 #include "Components/SkeletalMeshComponent.h"
 
 #include "Enemy/AI/EnemyTargeting.h"
+#include "Enemy/Minion/MinionEnemyCharacter.h"
 #include "Enemy/Minion/MinionFormation.h"
 
 //動作を確かめるための幅や待ち時間。
@@ -71,6 +70,17 @@ void UMinionUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _n
 
 	if (!IsValid(target) && enemy->IsActing()) { enemy->CancelAction(); }
 
+	//盾役は移動先より戦闘相手へ盾を向ける。
+	const auto* minion = Cast<AMinionEnemyCharacter>(enemy);
+	if (minion && minion->m_role == EMinionRole::Shield)
+	{
+		if (IsValid(target)) { aiController->SetFocus(target); }
+		else if (aiController->GetFocusActor() == enemy->m_combatTarget)
+		{
+			aiController->ClearFocus(EAIFocusPriority::Gameplay);
+		}
+	}
+
 	enemy->m_combatTarget = target;
 
 	//生きていて戦闘できるか。
@@ -91,11 +101,10 @@ void UMinionUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _n
 	const float distance = hasTarget ? FVector::Dist2D(enemy->GetActorLocation(), target->GetActorLocation()) : MinionUpdateCombatTuning::noTargetRange;
 	blackboard->SetValueAsFloat(TEXT("Distance"), distance);
 
-	//攻撃、防御、段差移動が終わり、剣が届かないときに近づく。
-	const bool handsFree = !enemy->IsActing() && !enemy->m_defense->IsBusy() && enemy->GetPendingComboId().IsNone();
-	const bool canWalk = canDecide && !enemy->m_stationary && !enemy->m_traversal->IsTraversing();
+	//行動できることは確認済み。コンボの予約があればその場を離れない。
+	const bool canWalk = canDecide && !enemy->m_stationary && enemy->GetPendingComboId().IsNone();
 	const float approachRange = enemy->GetMeleeDistance() + MinionUpdateCombatTuning::rangeMargin;
-	const bool shouldMove = canWalk && handsFree && hasTarget && distance > approachRange;
+	const bool shouldMove = canWalk && hasTarget && distance > approachRange;
 	blackboard->SetValueAsBool(TEXT("CanMove"), shouldMove);
 
 	if (alive && target && aiController->LineOfSightTo(target)) { enemy->ObserveTarget(target); }

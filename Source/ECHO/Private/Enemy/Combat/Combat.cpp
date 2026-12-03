@@ -1,4 +1,7 @@
 #include "Enemy/Combat/Combat.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Animation/EnemySwing.h"
 #include "Enemy/Combat/EnemyHitEffect.h"
@@ -15,6 +18,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Player/CombatComponent.h"
 #include "Enemy/AI/EnemyTargeting.h"
+#include "Enemy/Minion/MinionEnemyCharacter.h"
+#include "Enemy/Boss/BossEnemyCharacter.h"
+#include "Components/StaticMeshComponent.h"
 
 //判定に使う幅や待ち時間。
 namespace CombatTuning
@@ -47,6 +53,8 @@ void UCombat::BeginPlay()
 	{
 		m_leftWeapon = GetOwner()->FindComponentByTag<UMeshComponent>(m_leftWeaponTag);
 	}
+	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
+	if (boss && !boss->m_arrowAction.IsNone()) { UpdateLeftBlade(false); }
 }
 
 //攻撃前にも剣の接続を確かめる。
@@ -127,7 +135,67 @@ void UCombat::EndLift()
 void UCombat::EndPlay(const EEndPlayReason::Type _reason)
 {
 	EndLift();
+	EndBladeAura();
 	Super::EndPlay(_reason);
+}
+
+//剣と同じメッシュに重ね描きし、根元から切っ先へ煙を置く。
+void UCombat::BeginBladeAura(UMaterialInterface* _material, UNiagaraSystem* _mist, float _scale)
+{
+	EndBladeAura();
+	if (!_material || GetNetMode() == NM_DedicatedServer) { return; }
+	if (!IsValid(m_weapon)) { BindWeapon(); }
+
+	FVector base, tip;
+	if (!GetBladePoints(false, base, tip)) { return; }
+
+	const FTransform transform = m_weapon->GetComponentTransform();
+	const FVector start = transform.InverseTransformPosition(base);
+	const FVector blade = transform.InverseTransformPosition(tip) - start;
+	if (blade.IsNearlyZero()) { return; }
+
+	m_bladeAura = UMaterialInstanceDynamic::Create(_material, this);
+	m_bladeAura->SetVectorParameterValue(TEXT("BladeBase"), FLinearColor(start));
+	m_bladeAura->SetVectorParameterValue(TEXT("BladeAxis"), FLinearColor(blade / blade.SizeSquared()));
+	m_auraBlade = m_weapon;
+	m_savedOverlay = m_weapon->GetOverlayMaterial();
+	m_weapon->SetOverlayMaterial(m_bladeAura);
+
+	//煙も実際の刀の子にして、手首の回転に左右されないようにする。
+	if (!_mist || _scale <= 0.f) { return; }
+	for (float part : { .2f, .5f, .8f })
+	{
+		const FVector point = start + blade * part;
+		auto* mist = UNiagaraFunctionLibrary::SpawnSystemAttached(_mist, m_weapon, NAME_None,
+			point, blade.Rotation(), FVector(_scale), EAttachLocation::KeepRelativeOffset,
+			false, ENCPoolMethod::None, true, false);
+		if (mist) { m_bladeMist.Add(mist); }
+	}
+}
+
+//通知の設定を、現在の剣のマテリアルへ渡す。
+void UCombat::SetBladeGlow(float _width, float _glow)
+{
+	if (!m_bladeAura) { return; }
+	m_bladeAura->SetScalarParameterValue(TEXT("AuraWidth"), _width);
+	m_bladeAura->SetScalarParameterValue(TEXT("Glow"), _glow);
+}
+
+//中断や死亡でも煙を片付け、元の剣の表示に戻す。
+void UCombat::EndBladeAura()
+{
+	for (auto& mist : m_bladeMist)
+	{
+		if (mist.IsValid()) { mist->DestroyComponent(); }
+	}
+	m_bladeMist.Reset();
+	if (m_auraBlade.IsValid() && m_auraBlade->GetOverlayMaterial() == m_bladeAura)
+	{
+		m_auraBlade->SetOverlayMaterial(m_savedOverlay);
+	}
+	m_auraBlade.Reset();
+	m_savedOverlay = nullptr;
+	m_bladeAura = nullptr;
 }
 
 //剣の攻撃判定を有効にする。
@@ -137,7 +205,11 @@ void UCombat::BeginHitWindow(float _damageScale, FName _bone, FVector _tip, bool
 
 	//左右の武器を、一振りごとの通知で切り替える。
 	auto& hand = m_hands[_leftBlade];
-	if (_leftBlade) { UpdateLeftBlade(true); }
+	if (_leftBlade)
+	{
+		UpdateLeftBlade(true);
+		if (!HasTwoSwords()) { return; }
+	}
 	hand.m_hitBone = _bone;
 	hand.m_tipOffset = _tip;
 	hand.m_hitScale = FMath::Max(0.0f, _damageScale);
@@ -146,6 +218,7 @@ void UCombat::BeginHitWindow(float _damageScale, FName _bone, FVector _tip, bool
 	hand.m_hitActors.Empty();
 	hand.m_hasPreviousHit = false;
 	hand.m_bHitWindow = true;
+	hand.m_finishHit = false;
 	if (auto* swing = GetOwner()->FindComponentByClass<UEnemySwing>())
 	{
 		swing->StartHand(_leftBlade);
@@ -177,7 +250,11 @@ void UCombat::EndHand(bool left)
 //左手に刀が出ているかを返す。
 bool UCombat::HasTwoSwords() const
 {
-	return IsValid(m_leftWeapon) && m_leftWeapon->IsVisible();
+	if (!GetOwner() || m_leftWeaponTag.IsNone()) { return false; }
+
+	//BPにある現在の左刀を確認する。生成前の参照だけで判断しない。
+	const UMeshComponent* leftBlade = GetOwner()->FindComponentByTag<UMeshComponent>(m_leftWeaponTag);
+	return IsValid(leftBlade) && leftBlade->IsVisible();
 }
 
 //今の持ち方と次の技が違う時だけ持ち替える。
@@ -192,6 +269,9 @@ UAnimMontage* UCombat::GetBladeChange(bool _dual) const
 //抜刀・納刀のタイミングで、BPに置いた左の刀を表示する。
 void UCombat::UpdateLeftBlade(bool _show)
 {
+	//モンタージュ側から表示を求められても、一刀の区間では左刀を出さない。
+	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
+	if (_show && boss && !boss->CanUseTwoSwords()) { return; }
 	//抜刀する時に、BPで作られた現在の左刀を取り直す。
 	if (_show && !m_leftWeaponTag.IsNone())
 	{
@@ -232,6 +312,27 @@ bool UCombat::ReadPoints(bool left, FVector& _base, FVector& _tip) const
 	const auto* action = enemy ? enemy->GetActiveAction() : nullptr;
 	if (!enemy || !action) { return false; }
 
+	//ボスが影の盾で押し返す時は、刀とは別に盾の位置から調べる。
+	const auto* boss = Cast<ABossEnemyCharacter>(enemy);
+	if (boss && boss->m_shieldMove == action->m_actionId && boss->m_tacticShield->IsVisible())
+	{
+		_base = boss->m_tacticShield->Bounds.Origin;
+		_tip = _base + boss->GetActorForwardVector() * boss->GetMeleeDistance();
+		return true;
+	}
+
+	//盾の体当たりは、刀のソケットではなく装備している盾から取る。
+	const auto* minion = Cast<AMinionEnemyCharacter>(enemy);
+	if (minion && minion->m_role == EMinionRole::Shield && minion->m_shieldAttack == action->m_actionId)
+	{
+		const auto* shield = minion->GetGuardShield();
+		if (!shield) { return false; }
+
+		_base = shield->Bounds.Origin;
+		_tip = _base + enemy->GetActorForwardVector() * minion->m_shieldReach;
+		return true;
+	}
+
 	//剣を使う時の初期値。素手や左手の攻撃なら、対応する部品に切り替える。
 	FName base = m_baseSocket;
 	FName tip = m_tipSocket;
@@ -247,8 +348,7 @@ bool UCombat::ReadPoints(bool left, FVector& _base, FVector& _tip) const
 		base = action->m_hitBase;
 		tip = action->m_hitTip;
 	}
-	else if (m_useWeapon) { mesh = m_weapon.Get(); }
-	if (left) { mesh = m_leftWeapon.Get(); }
+	else if (left || m_useWeapon) { mesh = left ? m_leftWeapon.Get() : m_weapon.Get(); }
 	if (!IsValid(mesh) || mesh->GetOwner() != enemy) { return false; }
 	if (!mesh->DoesSocketExist(base) || !mesh->DoesSocketExist(tip)) { return false; }
 
@@ -468,6 +568,9 @@ void UCombat::TraceHand(bool left, FHitWindow& hand)
 		AActor* hitActor = hit.GetActor();
 		if (!IsValid(hitActor) || hand.m_hitActors.Contains(hitActor)) { continue; }
 
+		//単体技は狙った相手に一度だけ当てる。
+		if (action->m_singleTarget && (hitActor != target || !hand.m_hitActors.IsEmpty())) { continue; }
+
 		//敵同士は傷つけず、狙い以外への命中はBPの設定で許可する。
 		if (hitActor != target && (!m_hitNearby || !enemy->m_targeting->IsCandidate(hitActor)))
 		{
@@ -534,7 +637,9 @@ void UCombat::TraceHand(bool left, FHitWindow& hand)
 		if (actualDamage > 0.0f)
 		{
 			//大技を実際に受けたプレイヤーの画面だけに短い衝撃を出す。
-			if (m_hitShake && m_shakeScale > 0.f && (heavy || action->m_unblockable || action->m_special) && m_shakeAction != enemy->m_actionSerial)
+			const bool impact = m_finishShakeOnly ? hand.m_finishHit : heavy || action->m_unblockable || action->m_special;
+			const bool newImpact = m_shakeAction != enemy->m_actionSerial;
+			if (m_hitShake && m_shakeScale > 0.f && impact && newImpact)
 			{
 				APawn* pawn = Cast<APawn>(hitActor);
 				auto* player = pawn ? Cast<APlayerController>(pawn->GetController()) : nullptr;
@@ -551,8 +656,7 @@ void UCombat::TraceHand(bool left, FHitWindow& hand)
 			{
 				enemy->m_hitFx->ShowStrike(hit.ImpactPoint, hit.ImpactNormal.GetSafeNormal());
 			}
-			if (hitActor == target && action->m_launch && enemy->IsActing() &&
-				!enemy->WasAttackBlocked())
+			if (hitActor == target && action->m_launch && enemy->IsActing() && !enemy->WasAttackBlocked())
 			{
 				BeginLift(Cast<ACharacter>(hitActor), *action);
 			}

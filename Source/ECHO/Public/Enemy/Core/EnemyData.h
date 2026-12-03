@@ -219,6 +219,10 @@ struct ECHO_API FEnemyActionData
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy | Combo", meta = (DisplayName = "BlockedNextId"))
     FName m_blockedNextId;
 
+    //一振りで狙った相手一体だけに当てる。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Attack")
+    bool m_singleTarget = false;
+
     //コンボの最初に選べるか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy | Combo", meta = (DisplayName = "ComboEntry"))
     bool m_comboEntry = true;
@@ -231,10 +235,14 @@ struct ECHO_API FEnemyActionData
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Combat")
     bool m_dualBlade = false;
 
+    //両方の構えで使える技は、持ち替えずに始める。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sword")
+    bool m_keepStance = false;
+
     //急な回避や突進は、今の持ち方のまま始める。
     bool ChangesSwordStance() const
     {
-        return m_dualBlade || m_kind == EEnemyAction::Slash || m_kind == EEnemyAction::Heavy || m_kind == EEnemyAction::Counter;
+        return !m_keepStance && (m_dualBlade || m_kind == EEnemyAction::Slash || m_kind == EEnemyAction::Heavy || m_kind == EEnemyAction::Counter);
     }
 
     //コンボ間の待ち時間。
@@ -420,6 +428,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | Defense", meta = (DisplayName = "ParryMontage"))
     TObjectPtr<UAnimMontage> m_parryMontage;
 
+    //二刀で弾く時に使うモンタージュ。
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | Defense", meta = (DisplayName = "Dual Deflect Montage"))
+    TObjectPtr<UAnimMontage> m_dualDeflect;
+
+    //二刀で受け流す時に使うモンタージュ。
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | Defense", meta = (DisplayName = "Dual Parry Montage"))
+    TObjectPtr<UAnimMontage> m_dualParry;
+
     //よろけに使うモンタージュ。
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | Defense", meta = (DisplayName = "AttackDeflectedMontage"))
     TObjectPtr<UAnimMontage> m_staggerMontage;
@@ -447,6 +463,10 @@ public:
     //ガード崩れに必要な強攻撃の回数。
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | GuardBreak", meta = (DisplayName = "HeavyHitToBreak", ClampMin = "1"))
     int32 m_heavyHitsCount = 2;
+
+    //体勢を保っている間に受ける強攻撃のダメージ倍率。
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | GuardBreak", meta = (ClampMin = "0", ClampMax = "1"))
+    float m_heavyArmorScale = 1.f;
 
     //強攻撃を連続として扱う時間。
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy | GuardBreak", meta = (DisplayName = "HeavyChainTimeout", ClampMin = "0.1"))

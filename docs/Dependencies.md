@@ -13,6 +13,7 @@
 - `Source/ECHO/Public/Enemy/EnemyManager/EnemyManager.h`
 - `Source/ECHO/Public/Ghost/GhostCharacter/GhostCharacter.h`
 - `Source/ECHO/Public/Ghost/GhostEnemy/GhostEnemyComponent.h`
+- `Source/ECHO/Public/Player/ActionCharacter.h`
 - `Source/ECHO/Public/Player/CombatComponent.h`
 
 UEのGAS、AIModule、NavigationSystem、Niagara、UMGなども使用します。
