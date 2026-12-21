@@ -19,12 +19,13 @@ public:
 	//当たり判定のない表示用モデルを用意する。
 	AEnemyAfterimage();
 
+	//時間に合わせて薄くする。
+	virtual void Tick(float _delta) override;
+
+public:
 	//元の敵の姿勢と位置を写す。
 	UFUNCTION(BlueprintCallable, Category = "Enemy|Afterimage")
 	void Capture(USkeletalMeshComponent* _source);
-
-	//時間に合わせて薄くする。
-	virtual void Tick(float _delta) override;
 
 public:
 	//写した姿勢を表示するモデル。
@@ -55,6 +56,7 @@ private:
 	//残像を出してからの秒数。
 	float m_age = 0.f;
 
+private:
 	//この残像だけの薄さを変える材質。
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> m_fade;

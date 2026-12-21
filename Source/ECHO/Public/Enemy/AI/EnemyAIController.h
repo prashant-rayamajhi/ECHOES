@@ -29,6 +29,7 @@ protected:
 	//Pawnをコントロールする際の初期化関数
 	virtual void OnPossess(APawn* _inPawn) override;
 
+protected:
 	//ターゲットの知覚が更新されたときに呼び出される関数
 	UFUNCTION()
 	void OnTargetPerceptionUpdated(AActor* _actor, FAIStimulus _stimulus);

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "EnemyHitEffect.generated.h"
@@ -34,10 +34,6 @@ public:
     UFUNCTION(NetMulticast, Unreliable)
     void ShowHit(FVector point, FVector normal, bool armor = true);
 
-    //鎧で覆われた骨。空なら従来の鎧音を使う。
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hit FX")
-    TArray<FName> m_armorBones;
-
     //剣の火花を全員に見せる。
     UFUNCTION(NetMulticast, Unreliable)
     void ShowClash(FVector _point, FVector _normal);
@@ -51,6 +47,10 @@ public:
     void ShowStrike(FVector _point, FVector _normal);
 
 public:
+    //鎧で覆われた骨。空なら従来の鎧音を使う。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hit FX")
+    TArray<FName> m_armorBones;
+
     //相手へ命中した時のNiagara。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Hit FX")
     TObjectPtr<UNiagaraSystem> m_strikeEffect;
@@ -101,7 +101,7 @@ public:
 
 private:
     //命中した表面と、そこを覆う骨を一緒に調べる。
-    bool FindContact(AActor* attacker, FVector& point, FVector& normal, FName& bone) const;
+    bool FindContact(AActor* _attacker, FVector& _point, FVector& _normal, FName& _bone) const;
 
     //表示中の刀から近い点を探す。刀がなければ元の位置を使う。
     void FindBladePoint(AActor* _owner, const FVector& _near, FVector& _point) const;

@@ -10,6 +10,7 @@ namespace MinionSpawnerTuning
 {
 	//生成数の上限。
 	constexpr auto maxSpawnCount = 100;
+
 	//生成位置を探す回数の上限。
 	constexpr auto maxTries = 8;
 }
@@ -24,13 +25,14 @@ AMinionSpawner::AMinionSpawner()
 void AMinionSpawner::BeginPlay()
 {
 	Super::BeginPlay();
-	if (m_autoStart) Spawn();
+	if(m_autoStart) Spawn();
 }
 
 //設定した数と位置で雑魚敵を生成する。
 void AMinionSpawner::Spawn()
 {
-	if (!HasAuthority() || m_started || !m_enemyClass) { return; }
+	if(!HasAuthority() || m_started || !m_enemyClass) { return; }
+
 	m_started = true;
 
 	//歩ける場所を調べる機能。
@@ -57,7 +59,7 @@ void AMinionSpawner::Spawn()
 
 			//地面に当たった情報。
 			FNavLocation floor;
-			if (nav && ((point && attempt == 0) ? nav->ProjectPointToNavigation(origin, floor) : nav->GetRandomReachablePointInRadius(origin, FMath::Max(0.f, m_radius), floor)))
+			if(nav && ((point && attempt == 0) ? nav->ProjectPointToNavigation(origin, floor) : nav->GetRandomReachablePointInRadius(origin, FMath::Max(0.f, m_radius), floor)))
 			{
 				location = floor.Location + FVector(0, 0, height + 2.f);
 			}
@@ -69,26 +71,27 @@ void AMinionSpawner::Spawn()
 
 			//処理の対象となる敵。
 			auto* enemy = GetWorld()->SpawnActor<AEnemyCharacterBase>(m_enemyClass, location, IsValid(point) ? point->GetActorRotation() : GetActorRotation(), params);
-			if (!enemy) { continue; }
-			if (!enemy->GetController()) { enemy->SpawnDefaultController(); }
+			if(!enemy) { continue; }
+			if(!enemy->GetController()) { enemy->SpawnDefaultController(); }
 			m_enemies.Add(enemy);
 			++m_spawned;
 			break;
 		}
 	}
-	if (m_spawned != FMath::Clamp(m_count, 1, MinionSpawnerTuning::maxSpawnCount))
+	if(m_spawned != FMath::Clamp(m_count, 1, MinionSpawnerTuning::maxSpawnCount))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("%s: Spawned %d/%d. Check NavMesh, points and collision."), *GetName(), m_spawned, m_count);
 	}
-	if (m_spawned == 0) { m_started = false; }
+	if(m_spawned == 0) { m_started = false; }
 }
 
 //次の戦闘に向けて状態を初期化する。
 void AMinionSpawner::Reset()
 {
-	if (!HasAuthority()) { return; }
+	if(!HasAuthority()) { return; }
+
 	for (const auto& enemy : m_enemies)
-		if (enemy.IsValid())
+		if(enemy.IsValid())
 		{
 			enemy->DetachFromControllerPendingDestroy();
 			enemy->Destroy();

@@ -50,24 +50,16 @@ public:
     void EndHitWindow();
 
     //終了通知を出した手の判定だけを閉じる。
-    void EndHand(bool left);
+    void EndHand(bool _left);
 
     //この一振りを締めの一撃として扱う。
     void SetFinishHit(bool _left, bool _finish) { m_hands[_left].m_finishHit = _finish; }
 
     //爆発が回避開始位置まで届いたか調べる。
-    bool DodgedBlast(AActor* target, FVector point, float radius, float window) const;
+    bool DodgedBlast(AActor* _target, FVector _point, float _radius, float _window) const;
 
     //抜刀・納刀の通知で左の剣を出し入れする。
     void UpdateLeftBlade(bool _show);
-
-    //左手に刀が出ているかを返す。
-    UFUNCTION(BlueprintPure, Category = "Enemy|Sword")
-    bool HasTwoSwords() const;
-
-    //BPで左の刀に付けるタグ。
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Sword")
-    FName m_leftWeaponTag;
 
     //次の技に必要な持ち替えを返す。
     UAnimMontage* GetBladeChange(bool _dual) const;
@@ -76,11 +68,7 @@ public:
     bool GetBladePoints(bool _left, FVector& _base, FVector& _tip) const;
 
     //当たり判定の位置を返す。
-    bool ReadPoints(bool left, FVector& base, FVector& tip) const;
-
-    //指定した手が今ダメージを与えられるか。
-    UFUNCTION(BlueprintPure, Category = "Enemy|Combat")
-    bool IsHandOpen(bool left) const { return m_hands[left].m_bHitWindow; }
+    bool ReadPoints(bool _left, FVector& _base, FVector& _tip) const;
 
     //攻撃判定が有効か返す。
     bool IsHitWindowOpen() const { return m_hands[0].m_bHitWindow || m_hands[1].m_bHitWindow; }
@@ -92,12 +80,24 @@ public:
     virtual void TickComponent( float _deltaTime, ELevelTick _type, FActorComponentTickFunction* _function) override;
 
 public:
+    //左手に刀が出ているかを返す。
+    UFUNCTION(BlueprintPure, Category = "Enemy|Sword")
+    bool HasTwoSwords() const;
+
+    //指定した手が今ダメージを与えられるか。
+    UFUNCTION(BlueprintPure, Category = "Enemy|Combat")
+    bool IsHandOpen(bool left) const { return m_hands[left].m_bHitWindow; }
+
 
     //攻撃判定に使う武器を設定する。
     UFUNCTION(BlueprintCallable, Category = "Enemy | Combat")
     bool SetWeaponMesh(UMeshComponent* _mesh, FName _base = TEXT("BladeBase"), FName _tip = TEXT("BladeTip"));
 
 public:
+    //BPで左の刀に付けるタグ。
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Sword")
+    FName m_leftWeaponTag;
+
 
     //大技がプレイヤーに当たった時の揺れ。敵BPで選ぶ。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Impact")
@@ -150,6 +150,7 @@ private:
     //剣のタグから判定部品をつなぎ直す。
     void BindWeapon();
 
+private:
     //BPに置いた左の刀。表示と命中判定で同じ部品を使う。
     UPROPERTY(Transient)
     TObjectPtr<UMeshComponent> m_leftWeapon;
@@ -187,8 +188,9 @@ private:
     //右手と左手の命中記録。
     FHitWindow m_hands[2];
 
+private:
     //この手が通った場所を調べる。
-    void TraceHand(bool left, FHitWindow& hand);
+    void TraceHand(bool _left, FHitWindow& _hand);
 
     //命中した相手を打ち上げる。
     void BeginLift(class ACharacter* _target, const struct FEnemyActionData& _action);
@@ -240,6 +242,8 @@ private:
     //オーラを付けた剣と元の重ね描き用マテリアル。
     TWeakObjectPtr<UMeshComponent> m_auraBlade;
 
+private:
+    //刀のオーラを消すときに戻す重ね描き用の素材。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> m_savedOverlay;
 
@@ -247,19 +251,26 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInterface>> m_savedBladeMaterials;
 
+private:
     //刀が形になるまでの長さと、開始した時刻。
     float m_bladeFormTime = 0.f;
 
     //切っ先から先に足す光の長さ。
     float m_auraExtra = 0.f;
+
+    //刀が現れ始めた時刻。
     double m_bladeFormStart = 0.;
 
+private:
     //この一振りで作ったオーラと煙。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> m_bladeAura;
 
+private:
+    //一振りが終わったら消す煙。
     TArray<TWeakObjectPtr<class UNiagaraComponent>> m_bladeMist;
 
+private:
     //攻撃判定に使う武器のモデル。
     UPROPERTY(Transient)
     TObjectPtr<UMeshComponent> m_weapon;

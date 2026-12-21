@@ -23,10 +23,7 @@ void UEnemyThrowBomb::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 
 	//使用する行動の設定。
 	const auto* action = enemy ? enemy->GetActiveAction() : nullptr;
-	if (!enemy || _mesh != enemy->GetMesh() || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->IsActing() || !action || !m_bomb || !IsValid(enemy->m_combatTarget))
-	{
-		return;
-	}
+	if(!enemy || _mesh != enemy->GetMesh() || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->IsActing() || !action || !m_bomb || !IsValid(enemy->m_combatTarget)) { return; }
 
 	//狙っている相手。
 	auto* target = enemy->m_combatTarget.Get();
@@ -53,7 +50,7 @@ void UEnemyThrowBomb::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 
 		//生成した呪石弾。
 		auto* bomb = enemy->GetWorld()->SpawnActor<AEnemyBomb>(m_bomb, start, FRotator::ZeroRotator, params);
-		if (!bomb) { continue; }
+		if(!bomb) { continue; }
 		for (auto* other : spawned)
 		{
 			bomb->m_collision->IgnoreActorWhenMoving(other, true);
@@ -65,7 +62,7 @@ void UEnemyThrowBomb::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 		FVector point = goal + enemy->GetActorRightVector() * (i - (count - 1) * .5f) * FMath::Max(0.f, m_spread);
 
 		//矢のBPは足元でなく相手の体を狙う。
-		if (bomb->m_directShot)
+		if(bomb->m_directShot)
 		{
 			const FVector velocity = (point - start).GetSafeNormal() * m_speed;
 			bomb->SetActorRotation(velocity.Rotation());
@@ -83,7 +80,7 @@ void UEnemyThrowBomb::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 		{
 			floorQuery.AddIgnoredActor(stone);
 		}
-		if (enemy->GetWorld()->LineTraceSingleByChannel(floorHit, point + FVector::UpVector * m_floorRise, point - FVector::UpVector * m_floorDepth, ECC_Visibility, floorQuery))
+		if(enemy->GetWorld()->LineTraceSingleByChannel(floorHit, point + FVector::UpVector * m_floorRise, point - FVector::UpVector * m_floorDepth, ECC_Visibility, floorQuery))
 		{
 			point = floorHit.ImpactPoint + floorHit.ImpactNormal * bomb->m_collision->GetScaledSphereRadius();
 		}

@@ -15,6 +15,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Afterimage")
 	bool m_allowStill = false;
 
+public:
 	//残像の区間を開始する。
 	virtual void NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _clip, float _time, const FAnimNotifyEventReference& _ref) override;
 

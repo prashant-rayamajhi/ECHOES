@@ -1,4 +1,4 @@
-
+﻿
 #pragma once
 
 #include "CoreMinimal.h"
@@ -92,17 +92,17 @@ public:
     //移動先と攻撃姿勢から、この技の使いやすさを返す。
     float PredictWeight(const FEnemyActionData& _action) const;
 
-public:
-
-    //次の戦闘に向けて状態を初期化する。
-    UFUNCTION(BlueprintCallable, Category = "Boss")
-    void Reset();
-
     //直近の命中と空振りを技ごとに覚える。
     void RecordMove(FName _move, bool _hit);
 
     //記録した戦績から、その技の選ばれやすさを返す。
     float MoveWeight(FName _move) const;
+
+public:
+
+    //次の戦闘に向けて状態を初期化する。
+    UFUNCTION(BlueprintCallable, Category = "Boss")
+    void Reset();
 
     //記録をどれだけ判断に使えるか。0なら先読みを中心にする。
     UFUNCTION(BlueprintPure, Category = "Boss|Prediction")
@@ -158,7 +158,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss", meta = (DisplayName = "MinimumSamples", ClampMin = "0"))
     int32 m_minimumSamples = 30;
 
-public:
     //ステージ開始後の攻撃の癖も判断に使うか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Learning")
     bool m_useHistory = true;

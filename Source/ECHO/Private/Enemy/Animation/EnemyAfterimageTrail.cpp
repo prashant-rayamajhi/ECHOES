@@ -36,7 +36,7 @@ void UEnemyAfterimageTrail::EndPlay(const EEndPlayReason::Type _reason)
 	Stop();
 	for (auto& image : m_images)
 	{
-		if (image.IsValid()) { image->Destroy(); }
+		if(image.IsValid()) { image->Destroy(); }
 	}
 	m_images.Empty();
 	Super::EndPlay(_reason);
@@ -46,11 +46,11 @@ void UEnemyAfterimageTrail::EndPlay(const EEndPlayReason::Type _reason)
 void UEnemyAfterimageTrail::TickComponent(float _delta, ELevelTick _type, FActorComponentTickFunction* _tick)
 {
 	Super::TickComponent(_delta, _type, _tick);
-	if (!m_active || !m_imageClass || GetNetMode() == NM_DedicatedServer) { return; }
+	if(!m_active || !m_imageClass || GetNetMode() == NM_DedicatedServer) { return; }
 
 	//中断や死亡で通知が終わらなかった時も停止する。
 	auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->IsCombatActive() || !enemy->GetMesh()->GetAnimInstance() || !enemy->GetMesh()->GetAnimInstance()->IsAnyMontagePlaying())
+	if(!enemy || !enemy->IsCombatActive() || !enemy->GetMesh()->GetAnimInstance() || !enemy->GetMesh()->GetAnimInstance()->IsAnyMontagePlaying())
 	{
 		Stop();
 		return;
@@ -61,26 +61,27 @@ void UEnemyAfterimageTrail::TickComponent(float _delta, ELevelTick _type, FActor
 	const float rate = FMath::Abs(anim->Montage_GetPlayRate(anim->GetCurrentActiveMontage()));
 	m_left -= _delta * rate;
 	const auto* settings = m_imageClass.GetDefaultObject();
-	if (m_left <= settings->m_life * rate) { return; }
+	if(m_left <= settings->m_life * rate) { return; }
 
 	//フレームの端数だけを残し、停止中の待ち時間はため込まない。
 	const float interval = FMath::Max(.03f, m_interval);
 	m_wait += _delta;
-	if (m_wait < interval) { return; }
+	if(m_wait < interval) { return; }
+
 	m_wait = FMath::Fmod(m_wait, interval);
 
 	//同じ位置に残像が重ならないようにする。
 	const float distance = FVector::DistSquared(m_lastPos, enemy->GetActorLocation());
-	if (!m_allowStill && distance < FMath::Square(FMath::Max(1.f, m_distance))) { return; }
+	if(!m_allowStill && distance < FMath::Square(FMath::Max(1.f, m_distance))) { return; }
 
 	//見た目用の部品が指定されていれば、そちらの姿を写す。
 	USkeletalMeshComponent* mesh = enemy->GetMesh();
-	if (!m_meshTag.IsNone())
+	if(!m_meshTag.IsNone())
 	{
 		for (auto* part : enemy->GetComponentsByTag(USkeletalMeshComponent::StaticClass(), m_meshTag))
 		{
 			auto* choice = Cast<USkeletalMeshComponent>(part);
-			if (choice && choice->IsVisible() && choice->GetSkeletalMeshAsset())
+			if(choice && choice->IsVisible() && choice->GetSkeletalMeshAsset())
 			{
 				mesh = choice;
 				break;
@@ -89,13 +90,13 @@ void UEnemyAfterimageTrail::TickComponent(float _delta, ELevelTick _type, FActor
 	}
 
 	m_images.RemoveAll([](const auto& _image) { return !_image.IsValid(); });
-	if (m_images.Num() >= FMath::Max(1, m_limit)) { return; }
+	if(m_images.Num() >= FMath::Max(1, m_limit)) { return; }
 
 	FActorSpawnParameters params;
 	params.Owner = enemy;
 	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	auto* image = GetWorld()->SpawnActor<AEnemyAfterimage>(m_imageClass, mesh->GetComponentTransform(), params);
-	if (image)
+	if(image)
 	{
 		image->Capture(mesh);
 		m_images.Add(image);

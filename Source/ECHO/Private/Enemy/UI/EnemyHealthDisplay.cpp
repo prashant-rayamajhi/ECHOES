@@ -1,4 +1,4 @@
-#include "Enemy/UI/EnemyHealthDisplay.h"
+﻿#include "Enemy/UI/EnemyHealthDisplay.h"
 #include "Enemy/UI/EnemyHealthWidget.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -8,7 +8,7 @@ void UEnemyHealthDisplay::InitWidget()
 {
 	//BPで選んだHP画面に敵を登録する。
 	Super::InitWidget();
-	if (auto* widget = Cast<UEnemyHealthWidget>(GetUserWidgetObject()))
+	if(auto* widget = Cast<UEnemyHealthWidget>(GetUserWidgetObject()))
 	{
 		widget->SetEnemy(Cast<AEnemyCharacterBase>(GetOwner()));
 	}
@@ -20,10 +20,10 @@ void UEnemyHealthDisplay::BeginPlay()
 	//ボスのHP画面を表示する。
 	Super::BeginPlay();
 	InitWidget();
-	if (m_bossHUD && GetUserWidgetObject() && GetNetMode() != NM_DedicatedServer)
+	if(m_bossHUD && GetUserWidgetObject() && GetNetMode() != NM_DedicatedServer)
 	{
 		//以前のHP画面があれば重複を防ぐ。
-		if (m_oldHUD)
+		if(m_oldHUD)
 		{
 			//画面から外す旧HP表示。
 			TArray<UUserWidget*> oldWidgets;
@@ -43,9 +43,9 @@ void UEnemyHealthDisplay::BeginPlay()
 //敵が消えたらHP画面を残さない。
 void UEnemyHealthDisplay::EndPlay(const EEndPlayReason::Type _reason)
 {
-	if (m_bossHUD)
+	if(m_bossHUD)
 	{
-		if (auto* widget = GetUserWidgetObject()) { widget->RemoveFromParent(); }
+		if(auto* widget = GetUserWidgetObject()) { widget->RemoveFromParent(); }
 	}
 
 	//敵が消えたらHP画面を残さない。

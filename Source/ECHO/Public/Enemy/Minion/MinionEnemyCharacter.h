@@ -38,13 +38,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "0"))
 	float m_comboLaunchScale = 1.f;
 
-	//コンボが命中した時だけ、体格に合った距離を押し戻す。
-	void ReceiveComboPush(const AActor& _attacker, float _launchForce, bool _finishedCombo = false);
-
-	//三段目で大きく押されている間は陣形移動を待つ。
-	UFUNCTION(BlueprintPure, Category = "Enemy|Hit")
-	bool IsComboFinishing() const { return m_comboFinishing && m_comboPushLeft > 0.f; }
-
 	//三段とも当たった時に使う押し戻しの速さの倍率。
 	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "1"))
 	float m_comboFinishScale = 4.f;
@@ -72,9 +65,6 @@ public:
 	//盾の構えが変わった時に間隔を戻す速さ。
 	UPROPERTY(EditAnywhere, Category = "Enemy|Shield Guard", meta = (ClampMin = "0", Units = "cm/s"))
 	float m_shieldSpaceSpeed = 900.f;
-
-	//盾の前で移動を止めるのに必要な間合い。
-	float GetShieldStopDist(const AActor& _target) const;
 
 	//盾を持つ手の骨。
 	UPROPERTY(EditAnywhere, Category = "Enemy|Role")
@@ -108,18 +98,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Guard", meta = (ClampMin = "1"))
 	float m_shieldCounterWeight = 1.8f;
 
-	//盾専用の構えを使うか。
-	bool UsesShieldStance() const;
-
-	//盾を構えている間と、下ろし終えるまでを調べる。
-	bool IsShieldBusy() const;
-
-	//構えた盾で、今の一撃を受け止められるか。
-	bool IsShieldRaised() const;
-
-	//攻撃を受け止めた直後は盾を下ろさない。
-	void KeepShield();
-
 	//盾の縁を当てる攻撃。モンタージュと同じ名前をデータに入れる。
 	UPROPERTY(EditAnywhere, Category = "Enemy|Role")
 	FName m_shieldAttack;
@@ -131,12 +109,6 @@ public:
 	//攻撃線を遮れる盾の横幅。高さは盾メッシュに合わせる。
 	UPROPERTY(EditAnywhere, Category = "Enemy|Role")
 	float m_coverRadius = 66.f;
-
-	//盾で味方への一撃を止め、盾持ちの崩れを進める。
-	bool TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy);
-
-	//構えている盾を命中演出へ渡す。
-	virtual const UStaticMeshComponent* GetGuardShield() const override;
 
 	//分身を引き付ける技の名前。データアセットで技を作る。
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Pull")
@@ -178,13 +150,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Pull")
 	FVector m_pullFxScale = FVector(.55f);
 
-	//盾の引き付け技を検討する。
-	void TryShieldPull();
-
-	//モンタージュの発動位置で分身を引き付ける。
-	UFUNCTION(BlueprintCallable, Category = "Enemy|Shield Pull")
-	void ReleaseShieldPull();
-
 	//実際に防がれた後、次の攻め方を変える時間。
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Tactics", meta = (ClampMin = "0"))
 	float m_readTime = 5.f;
@@ -213,17 +178,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Hands")
 	TObjectPtr<USphereComponent> m_rightHand;
 
-	//雑魚敵の攻撃、ひるみ、死亡を管理する。
-	AMinionEnemyCharacter();
-
-	//受け流された後の停止を解除する。
-	void FinishParryReaction(UAnimMontage* _montage, float _duration);
-
-	//攻撃を防がれた結果を受け取る。
-	virtual void AttackDefended_Implementation(
-		AActor* _defender, EDefenseResult _result) override;
-
-public:
 
 	//集団戦での役割を管理する部品。
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy")
@@ -249,6 +203,53 @@ public:
 	//被弾で攻撃を中断するか。
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Hit")
 	bool m_interruptAttack = false;
+
+public:
+	//コンボが命中した時だけ、体格に合った距離を押し戻す。
+	void ReceiveComboPush(const AActor& _attacker, float _launchForce, bool _finishedCombo = false);
+
+	//盾の前で移動を止めるのに必要な間合い。
+	float GetShieldStopDist(const AActor& _target) const;
+
+	//盾専用の構えを使うか。
+	bool UsesShieldStance() const;
+
+	//盾を構えている間と、下ろし終えるまでを調べる。
+	bool IsShieldBusy() const;
+
+	//構えた盾で、今の一撃を受け止められるか。
+	bool IsShieldRaised() const;
+
+	//攻撃を受け止めた直後は盾を下ろさない。
+	void KeepShield();
+
+	//盾で味方への一撃を止め、盾持ちの崩れを進める。
+	bool TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy);
+
+	//構えている盾を命中演出へ渡す。
+	virtual const UStaticMeshComponent* GetGuardShield() const override;
+
+	//盾の引き付け技を検討する。
+	void TryShieldPull();
+
+	//雑魚敵の攻撃、ひるみ、死亡を管理する。
+	AMinionEnemyCharacter();
+
+	//受け流された後の停止を解除する。
+	void FinishParryReaction(UAnimMontage* _montage, float _duration);
+
+	//攻撃を防がれた結果を受け取る。
+	virtual void AttackDefended_Implementation(
+		AActor* _defender, EDefenseResult _result) override;
+
+public:
+	//三段目で大きく押されている間は陣形移動を待つ。
+	UFUNCTION(BlueprintPure, Category = "Enemy|Hit")
+	bool IsComboFinishing() const { return m_comboFinishing && m_comboPushLeft > 0.f; }
+
+	//モンタージュの発動位置で分身を引き付ける。
+	UFUNCTION(BlueprintCallable, Category = "Enemy|Shield Pull")
+	void ReleaseShieldPull();
 
 protected:
 
@@ -292,6 +293,7 @@ private:
 	//ひるんだ方向に、壁をすり抜けないように少しずつ移動する。
 	void UpdateComboPush(float _delta);
 
+private:
 	//プレイヤーの攻撃で押された方向。
 	FVector m_comboPushDirection = FVector::ZeroVector;
 
@@ -305,6 +307,7 @@ private:
 	float m_comboPushDuration = 0.f;
 
 
+private:
 	//正面にいて攻撃を続けている相手を調べる。
 	bool IsShieldThreat() const;
 
@@ -318,16 +321,19 @@ private:
 	void UpdateShieldBody(float _delta);
 	friend class UTerraShieldBody;
 
+private:
 	//盾の間合いを更新する部品。
 	UPROPERTY(VisibleAnywhere, Category = "Enemy|Shield Guard")
 	TObjectPtr<UTerraShieldBody> m_shieldBody;
 
+private:
 	//攻撃と移動を止め、盾を構える。
 	void RaiseShield();
 
 	//構えを解除し、盾を下ろし切るまで待つ。
 	void LowerShield();
 
+private:
 	//盾で受け止められるようになる時刻。
 	double m_shieldRaisedAt = 0.;
 
@@ -337,22 +343,27 @@ private:
 	//構えの解除から攻撃へ入れる時刻。
 	double m_shieldReleaseUntil = 0.;
 
+private:
 	//範囲内で遮られていないプレイヤーの分身を探す。
 	TArray<class AGhostCharacter*> FindPullTargets() const;
 
+private:
 	//盾の発動位置で効果を見せる。
 	UFUNCTION(NetMulticast, Unreliable)
 	void ShowShieldPull(FVector _point, FRotator _direction);
 
+private:
 	//同じモンタージュで二度引かないための番号。
 	int32 m_lastPull = INDEX_NONE;
 
+private:
 	//防御した相手と結果を次の選択に使う。
 	void RememberDefense(AActor* _defender, EDefenseResult _result);
 
 	//今の相手への判断に、まだ前回の結果を使えるか。
 	bool HasDefenseRead() const;
 
+private:
 	//次に被弾アニメーションを再生できる時刻。
 	double m_nextHit = 0.;
 

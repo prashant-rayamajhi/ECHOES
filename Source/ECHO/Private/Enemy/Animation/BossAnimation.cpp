@@ -23,11 +23,12 @@ void UBossAnimInstance::NativeUpdateAnimation(float _deltaSeconds)
 
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(TryGetPawnOwner());
-	if (!enemy) { return; }
+	if(!enemy) { return; }
 
 	//現在の移動速度。
 	FVector velocity = enemy->GetVelocity();
 	velocity.Z = 0.f;
+
 	//大きくした体の歩幅に合わせ、足を速く回しすぎないようにする。
 	const float size = FMath::Max(KINDA_SMALL_NUMBER, enemy->GetActorScale3D().GetAbsMax());
 	m_speed = velocity.Size() / size;
@@ -36,8 +37,9 @@ void UBossAnimInstance::NativeUpdateAnimation(float _deltaSeconds)
 
 	//キャラクターを基準にした値。
 	FVector local = enemy->GetActorRotation().UnrotateVector(velocity);
+
 	//止まった瞬間に、横歩きから正面の姿勢へ飛ばさない。
-	if (m_speed > 1) { m_direction = FMath::RadiansToDegrees(FMath::Atan2(local.Y, local.X)); }
+	if(m_speed > 1) { m_direction = FMath::RadiansToDegrees(FMath::Atan2(local.Y, local.X)); }
 	m_bInAir = enemy->GetCharacterMovement()->IsFalling();
 }
 
@@ -48,25 +50,25 @@ void UBossCombatWindow::NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequence
 
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;
-	if (!enemy || _mesh != enemy->GetMesh() || !enemy->IsActing()) { return; }
+	if(!enemy || _mesh != enemy->GetMesh() || !enemy->IsActing()) { return; }
 
-	if (m_window == EBossWindow::Damage)
+	if(m_window == EBossWindow::Damage)
 	{
 		enemy->m_combat->BeginHitWindow(m_damageScale, m_hitBone, m_tipOffset, m_leftBlade);
 		enemy->m_combat->SetFinishHit(m_leftBlade, m_finishHit);
 	}
 
-	if (m_window == EBossWindow::DodgeInvulnerability)
+	if(m_window == EBossWindow::DodgeInvulnerability)
 	{
 		enemy->m_combat->m_bInvulnerable = true;
 	}
 
-	if (m_window == EBossWindow::Guard)
+	if(m_window == EBossWindow::Guard)
 	{
 		enemy->m_combat->m_bGuarding = true;
 		auto* boss = Cast<ABossEnemyCharacter>(enemy);
 		const auto* action = enemy->GetActiveAction();
-		if (boss && action && boss->m_shieldMove == action->m_actionId)
+		if(boss && action && boss->m_shieldMove == action->m_actionId)
 		{
 			boss->m_tacticShield->SetVisibility(true);
 		}
@@ -80,19 +82,19 @@ void UBossCombatWindow::NotifyEnd(USkeletalMeshComponent* _mesh, UAnimSequenceBa
 
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;
-	if (!enemy || _mesh != enemy->GetMesh()) { return; }
+	if(!enemy || _mesh != enemy->GetMesh()) { return; }
 
-	if (m_window == EBossWindow::Damage) { enemy->m_combat->EndHand(m_leftBlade); }
+	if(m_window == EBossWindow::Damage) { enemy->m_combat->EndHand(m_leftBlade); }
 
-	if (m_window == EBossWindow::DodgeInvulnerability)
+	if(m_window == EBossWindow::DodgeInvulnerability)
 	{
 		enemy->m_combat->m_bInvulnerable = false;
 	}
 
-	if (m_window == EBossWindow::Guard)
+	if(m_window == EBossWindow::Guard)
 	{
 		enemy->m_combat->m_bGuarding = false;
-		if (auto* boss = Cast<ABossEnemyCharacter>(enemy)) { boss->m_tacticShield->SetVisibility(false); }
+		if(auto* boss = Cast<ABossEnemyCharacter>(enemy)) { boss->m_tacticShield->SetVisibility(false); }
 	}
 }
 
@@ -109,7 +111,7 @@ void UBossRecovery::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 
 	//処理の対象となる敵。
 	auto* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;
-	if (!enemy || !enemy->HasAuthority() || !enemy->IsActing()) { return; }
+	if(!enemy || !enemy->HasAuthority() || !enemy->IsActing()) { return; }
 
 	//能力とタグを管理する部品。
 	auto* asc = enemy->GetAbilitySystemComponent();
@@ -119,19 +121,16 @@ void UBossRecovery::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 	const auto* action = enemy->GetActiveAction();
 
 	//抜刀の通知では、その後に振る攻撃を終わらせない。
-	if (!asc || !montage || !action || enemy->GetMoveMontage(*action) != montage || asc->GetCurrentMontage() != montage)
-	{
-		return;
-	}
+	if(!asc || !montage || !action || enemy->GetMoveMontage(*action) != montage || asc->GetCurrentMontage() != montage) { return; }
 
 	enemy->m_combat->EndHitWindow();
-	if (!m_next.IsNone())
+	if(!m_next.IsNone())
 	{
-		if (montage->GetSectionIndex(m_next) != INDEX_NONE)
+		if(montage->GetSectionIndex(m_next) != INDEX_NONE)
 			asc->CurrentMontageJumpToSection(m_next);
 		return;
 	}
-	if (auto* ability = Cast<UActionAbility>(asc->GetAnimatingAbility()))
+	if(auto* ability = Cast<UActionAbility>(asc->GetAnimatingAbility()))
 		ability->FinishFromNotify(m_blend);
 }
 
@@ -143,7 +142,7 @@ void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 	//処理の対象となる敵。
 	auto* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;
 
-	if (!enemy || !enemy->HasAuthority() || !enemy->IsActing()) { return; }
+	if(!enemy || !enemy->HasAuthority() || !enemy->IsActing()) { return; }
 
 	//移動を管理する部品。
 	auto* move = enemy->GetCharacterMovement();
@@ -151,20 +150,20 @@ void UBossDive::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _an
 
 	//対象のモンタージュ。
 	auto* montage = Cast<UAnimMontage>(_anim);
-	if (!asc || !montage || asc->GetCurrentMontage() != montage) { return; }
-	if (move->IsMovingOnGround())
+	if(!asc || !montage || asc->GetCurrentMontage() != montage) { return; }
+	if(move->IsMovingOnGround())
 	{
-		if (!m_land.IsNone() && montage->GetSectionIndex(m_land) != INDEX_NONE)
+		if(!m_land.IsNone() && montage->GetSectionIndex(m_land) != INDEX_NONE)
 		{
 			asc->CurrentMontageJumpToSection(m_land);
 			return;
 		}
 	}
-	if (!move->IsFalling()) { return; }
+	if(!move->IsFalling()) { return; }
 
 	//現在の移動速度。
 	FVector velocity = FVector::ZeroVector;
-	if (IsValid(enemy->m_combatTarget))
+	if(IsValid(enemy->m_combatTarget))
 	{
 		//前回からの経過時間や値の差。
 		FVector delta = enemy->m_combatTarget->GetActorLocation() - enemy->GetActorLocation();
@@ -182,11 +181,12 @@ void UBossLeftSword::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _a
 {
 	Super::Notify(_mesh, _anim, _ref);
 	auto* enemy = _mesh ? Cast<AEnemyCharacterBase>(_mesh->GetOwner()) : nullptr;
-	if (!enemy || enemy->GetMesh() != _mesh || !enemy->IsCombatActive()) { return; }
+	if(!enemy || enemy->GetMesh() != _mesh || !enemy->IsCombatActive()) { return; }
+
 	const auto* action = enemy->GetActiveAction();
 
 	//中断した抜刀の通知で、次の技の剣を出し入れしない。
-	if (action && action->ChangesSwordStance() && action->m_dualBlade == m_draw)
+	if(action && action->ChangesSwordStance() && action->m_dualBlade == m_draw)
 	{
 		enemy->m_combat->UpdateLeftBlade(m_draw);
 	}

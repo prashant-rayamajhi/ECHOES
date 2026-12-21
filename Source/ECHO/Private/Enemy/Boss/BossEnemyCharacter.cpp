@@ -27,6 +27,19 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/ActionCharacter.h"
 
+namespace BossEnemyCharacterLimits
+{
+	//相手に体力の余裕があるとみなす割合。
+	constexpr float healthLine = .5f;
+
+	//被ダメージ倍率の下限。
+	constexpr float minScale = .1f;
+
+	//被ダメージ倍率の上限。
+	constexpr float maxScale = 2.f;
+}
+
+
 //観戦側の画面にも同じゲージを表示する。
 void ABossEnemyCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -37,11 +50,12 @@ void ABossEnemyCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 //発動できない間は満タンを保ち、攻撃が始まった時に消費する。
 void ABossEnemyCharacter::UpdateUltimate(float _delta)
 {
-	if (!HasAuthority() || m_ultimateAction.IsNone() || IsA<ABossShadow>()) { return; }
-	if (!IsCombatActive() || !IsValid(m_combatTarget) || !m_approach->HasDrawn()) { return; }
+	if(!HasAuthority() || m_ultimateAction.IsNone() || IsA<ABossShadow>()) { return; }
+	if(!IsCombatActive() || !IsValid(m_combatTarget) || !m_approach->HasDrawn()) { return; }
+
 	m_ultimateCharge = FMath::Min(1.f, m_ultimateCharge + _delta / FMath::Max(1.f, m_chargeSeconds));
-	if (m_ultimateCharge < 1.f || !GetPendingComboId().IsNone() || !GetReadyAction(m_ultimateAction)) { return; }
-	if (RequestAction(m_ultimateAction)) { m_ultimateCharge = 0.f; }
+	if(m_ultimateCharge < 1.f || !GetPendingComboId().IsNone() || !GetReadyAction(m_ultimateAction)) { return; }
+	if(RequestAction(m_ultimateAction)) { m_ultimateCharge = 0.f; }
 }
 
 //影の盾で受けた時に演出の位置を渡す。
@@ -53,27 +67,29 @@ const UStaticMeshComponent* ABossEnemyCharacter::GetGuardShield() const
 //相手の動きと距離を見て、追跡か火球を選ぶ。
 void ABossEnemyCharacter::TryTactic(AController* _controller)
 {
-	if (!CanDecide() || !GetPendingComboId().IsNone()) { return; }
+	if(!CanDecide() || !GetPendingComboId().IsNone()) { return; }
+
 	auto* target = m_combatTarget.Get();
 	auto* ai = Cast<AAIController>(_controller);
-	if (!ai || !IsValid(target) || !ai->LineOfSightTo(target)) { return; }
-	if (!m_shieldMove.IsNone() && GetReadyAction(m_shieldMove) && RequestAction(m_shieldMove)) { return; }
-	if (m_summon->TryChaseBlink(*this, *target)) { return; }
-	if (m_arrowAction.IsNone()) { return; }
+	if(!ai || !IsValid(target) || !ai->LineOfSightTo(target)) { return; }
+	if(!m_shieldMove.IsNone() && GetReadyAction(m_shieldMove) && RequestAction(m_shieldMove)) { return; }
+	if(m_summon->TryChaseBlink(*this, *target)) { return; }
+	if(m_arrowAction.IsNone()) { return; }
 
 	//射線が通り、火球を使える距離かを調べる。
-	if (!GetReadyAction(m_arrowAction))
+	if(!GetReadyAction(m_arrowAction))
 	{
 		//近くで攻められ続ける時は、一歩引いて射線を作る。
 		const bool canUseRange = m_bossPhase == EBossPhase::PhaseTwo || GetHealth() <= GetMaxHealth() * m_arrowHealth;
 		const double now = GetWorld()->GetTimeSeconds();
 		const bool close = FVector::Dist2D(target->GetActorLocation(), GetActorLocation()) < GetMeleeDistance();
-		if (!canUseRange || !close || m_arrowRetreat.IsNone() || now < m_nextArrowRetreat) { return; }
-		if (!m_defense->IsTargetAttacking(target) || !RequestAction(m_arrowRetreat)) { return; }
+		if(!canUseRange || !close || m_arrowRetreat.IsNone() || now < m_nextArrowRetreat) { return; }
+		if(!m_defense->IsTargetAttacking(target) || !RequestAction(m_arrowRetreat)) { return; }
+
 		m_nextArrowRetreat = now + m_arrowRetreatDelay;
 		return;
 	}
-	if (!RequestAction(m_arrowAction)) { return; }
+	if(!RequestAction(m_arrowAction)) { return; }
 
 	//走りを止め、構えを見せてから照準を合わせる。
 	ai->StopMovement();
@@ -110,27 +126,28 @@ ABossEnemyCharacter::ABossEnemyCharacter()
 //登場演出では、アニメーションを残して移動と戦闘だけ止める。
 void ABossEnemyCharacter::BeginIntro()
 {
-	if (!IsCombatActive()) { return; }
+	if(!IsCombatActive()) { return; }
+
 	m_intro = true;
 	SetIntroSwordVisible(false);
 	CancelAction();
 	m_spacing->Stop();
 	SetState(EEnemyState::Suspended);
-	if (auto* ai = Cast<AAIController>(GetController()))
+	if(auto* ai = Cast<AAIController>(GetController()))
 	{
 		ai->StopMovement();
-		if (auto* brain = ai->GetBrainComponent()) { brain->PauseLogic(TEXT("BossIntro")); }
+		if(auto* brain = ai->GetBrainComponent()) { brain->PauseLogic(TEXT("BossIntro")); }
 	}
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
-	if (m_introShade && m_introShadeTime > 0.f)
+	if(m_introShade && m_introShadeTime > 0.f)
 	{
 		//カットシーンの最初のフレームから未完成の鎧を用意する。
 		BeginIntroShade();
 	}
 
 	//登場シーンの足元に、BPで選んだ煙を出す。
-	if (m_introEffect && GetNetMode() != NM_DedicatedServer)
+	if(m_introEffect && GetNetMode() != NM_DedicatedServer)
 	{
 		const float halfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		const FVector feet = GetActorLocation() - FVector::UpVector * halfHeight;
@@ -143,27 +160,29 @@ void ABossEnemyCharacter::BeginIntro()
 void ABossEnemyCharacter::SetIntroSwordVisible(bool _visible)
 {
 	IntroSwordVisible = _visible;
-	if (HasActorBegunPlay() && !m_intro) { return; }
+	if(HasActorBegunPlay() && !m_intro) { return; }
+
 	for (auto* part : GetComponentsByTag(UPrimitiveComponent::StaticClass(), m_approach->m_swordTag))
 	{
-		if (auto* mesh = Cast<UPrimitiveComponent>(part)) { mesh->SetVisibility(_visible, true); }
+		if(auto* mesh = Cast<UPrimitiveComponent>(part)) { mesh->SetVisibility(_visible, true); }
 	}
 }
 
 //演出が終わったら、歩行と戦闘の判断を戻す。
 void ABossEnemyCharacter::EndIntro()
 {
-	if (!m_intro) { return; }
+	if(!m_intro) { return; }
 
 	EndIntroBlade();
 	m_intro = false;
 	EndIntroShade();
-	if (m_state != EEnemyState::Suspended) { return; }
+	if(m_state != EEnemyState::Suspended) { return; }
+
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	SetState(EEnemyState::Alive);
-	if (auto* ai = Cast<AAIController>(GetController()))
+	if(auto* ai = Cast<AAIController>(GetController()))
 	{
-		if (auto* brain = ai->GetBrainComponent()) { brain->ResumeLogic(TEXT("BossIntroEnd")); }
+		if(auto* brain = ai->GetBrainComponent()) { brain->ResumeLogic(TEXT("BossIntroEnd")); }
 	}
 }
 
@@ -197,7 +216,7 @@ void ABossEnemyCharacter::OnStrongBlock()
 void ABossEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	if (HasAuthority())
+	if(HasAuthority())
 	{
 		m_spawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABossEnemyCharacter::WatchClone));
 		for (TActorIterator<AGhostCharacter> clone(GetWorld()); clone; ++clone)
@@ -212,7 +231,8 @@ void ABossEnemyCharacter::BeginPlay()
 void ABossEnemyCharacter::WatchClone(AActor* _actor)
 {
 	auto* clone = Cast<AGhostCharacter>(_actor);
-	if (!clone) { return; }
+	if(!clone) { return; }
+
 	GetCapsuleComponent()->IgnoreComponentWhenMoving(clone->GetMesh(), true);
 	clone->OnEndPlay.AddUniqueDynamic(this, &ABossEnemyCharacter::ForgetClone);
 }
@@ -220,7 +240,7 @@ void ABossEnemyCharacter::WatchClone(AActor* _actor)
 //移動の除外に残った分身の参照を外す。
 void ABossEnemyCharacter::ForgetClone(AActor* _actor, EEndPlayReason::Type _reason)
 {
-	if (auto* clone = Cast<AGhostCharacter>(_actor))
+	if(auto* clone = Cast<AGhostCharacter>(_actor))
 	{
 		GetCapsuleComponent()->IgnoreComponentWhenMoving(clone->GetMesh(), false);
 	}
@@ -235,7 +255,7 @@ void ABossEnemyCharacter::HandleHealthDepleted()
 	const UBossData* data = GetBossData();
 
 	//一度目の体力切れでは死亡せず、立ち上がりへ進む。
-	if (m_bossPhase == EBossPhase::PhaseOne && data && data->m_bSecondLife)
+	if(m_bossPhase == EBossPhase::PhaseOne && data && data->m_bSecondLife)
 	{
 		SetLife(EBossPhase::Transition);
 		m_defense->RecordHeavyHit(nullptr, false);
@@ -243,9 +263,9 @@ void ABossEnemyCharacter::HandleHealthDepleted()
 		//フェーズ1で見た相手の癖を、次のフェーズへ残す。
 		m_observation->Freeze();
 
-		if (AAIController* controller = Cast<AAIController>(GetController()))
+		if(AAIController* controller = Cast<AAIController>(GetController()))
 		{
-			if (UBrainComponent* brain = controller->GetBrainComponent())
+			if(UBrainComponent* brain = controller->GetBrainComponent())
 			{
 				brain->StopLogic(TEXT("Phase transition"));
 			}
@@ -253,7 +273,7 @@ void ABossEnemyCharacter::HandleHealthDepleted()
 
 		//残っている攻撃を止めて切り替えに備える。
 		CancelAction();
-		if (AAIController* controller = Cast<AAIController>(GetController()))
+		if(AAIController* controller = Cast<AAIController>(GetController()))
 		{
 			controller->StopMovement();
 		}
@@ -263,7 +283,7 @@ void ABossEnemyCharacter::HandleHealthDepleted()
 
 		//次の処理まで待つ時間。
 		float delay = FMath::Max(BossEnemyCharacterTuning::minTransition, data->m_transitionTime);
-		if (data->m_transitionMontage)
+		if(data->m_transitionMontage)
 		{
 			delay = FMath::Max(delay, PlayAnimMontage(data->m_transitionMontage));
 		}
@@ -286,7 +306,7 @@ void ABossEnemyCharacter::SetLife(EBossPhase _newLife)
 	m_bossPhase = _newLife;
 	SetState(m_bossPhase == EBossPhase::Dead ? EEnemyState::Dead : m_bossPhase == EBossPhase::Transition ? EEnemyState::Suspended : EEnemyState::Alive);
 	m_onLifeChanged.Broadcast(m_bossPhase);
-	if (m_bossPhase == EBossPhase::PhaseOne || m_bossPhase == EBossPhase::PhaseTwo)
+	if(m_bossPhase == EBossPhase::PhaseOne || m_bossPhase == EBossPhase::PhaseTwo)
 	{
 		PhaseLook(m_bossPhase == EBossPhase::PhaseTwo);
 	}
@@ -295,8 +315,8 @@ void ABossEnemyCharacter::SetLife(EBossPhase _newLife)
 //立ち上がりを終えてフェーズ2を開始する。
 void ABossEnemyCharacter::FinishTransition()
 {
-	if (m_bossPhase != EBossPhase::Transition) { return; }
-	if (m_audio) { m_audio->Play(EEnemySound::Rise, GetActorLocation()); }
+	if(m_bossPhase != EBossPhase::Transition) { return; }
+	if(m_audio) { m_audio->Play(EEnemySound::Rise, GetActorLocation()); }
 
 	StopAnimMontage();
 
@@ -311,11 +331,11 @@ void ABossEnemyCharacter::FinishTransition()
 	SetLife(EBossPhase::PhaseTwo);
 
 	//抜刀の途中で倒れた場合も、立ち上がったら右の刀を表示する。
-	if (m_approach->HasDrawn()) { m_approach->ShowSword(); }
+	if(m_approach->HasDrawn()) { m_approach->ShowSword(); }
 	m_readyTime = GetWorld()->GetTimeSeconds() + (GetBossData() ? FMath::Max(0.f, GetBossData()->m_phaseRecovery) : 0.f);
-	if (AAIController* controller = Cast<AAIController>(GetController()))
+	if(AAIController* controller = Cast<AAIController>(GetController()))
 	{
-		if (UBrainComponent* brain = controller->GetBrainComponent()) { brain->RestartLogic(); }
+		if(UBrainComponent* brain = controller->GetBrainComponent()) { brain->RestartLogic(); }
 	}
 }
 
@@ -324,27 +344,31 @@ float ABossEnemyCharacter::GetSpecialDefenseChance() const
 {
 	//BPから設定した敵のデータ。
 	const UBossData* data = GetBossData();
-	if (data && m_bossPhase == EBossPhase::PhaseOne && GetHealth() > GetMaxHealth() * data->m_counterHealth)
-	{
-		return 0.f;
-	}
-	return data ? (m_bossPhase == EBossPhase::PhaseTwo ? data->m_phaseTwoChance : data->m_phaseOneChance) : Super::GetSpecialDefenseChance();
+	if(data && m_bossPhase == EBossPhase::PhaseOne && GetHealth() > GetMaxHealth() * data->m_counterHealth) { return 0.f; }
+
+	//ボス用の設定がなければ共通の確率を使う。
+	if(!data) { return Super::GetSpecialDefenseChance(); }
+
+	//現在のフェーズに合わせて確率を選ぶ。
+	return m_bossPhase == EBossPhase::PhaseTwo ? data->m_phaseTwoChance : data->m_phaseOneChance;
 }
 
 //囲まれた時は、次の一振りの前に押し返す。
 bool ABossEnemyCharacter::RequestCrowdPush(FName _action)
 {
-	if (m_defense->IsBusy() || IsRepositioning() || m_traversal->IsTraversing()) { return false; }
-	if (IsActing())
+	if(m_defense->IsBusy() || IsRepositioning() || m_traversal->IsTraversing()) { return false; }
+	if(IsActing())
 	{
 		const auto* current = GetActiveAction();
-		if (!current || current->m_actionId == _action || current->m_kind != EEnemyAction::Slash) { return false; }
-		if (m_combat->IsHitWindowOpen() || FindComboAction(_action) == INDEX_NONE) { return false; }
+		if(!current || current->m_actionId == _action || current->m_kind != EEnemyAction::Slash) { return false; }
+		if(m_combat->IsHitWindowOpen() || FindComboAction(_action) == INDEX_NONE) { return false; }
+
 		CancelAction();
 	}
 	const double ready = m_readyTime;
 	m_readyTime = GetWorld()->GetTimeSeconds();
-	if (RequestAction(_action)) { return true; }
+	if(RequestAction(_action)) { return true; }
+
 	m_readyTime = ready;
 	return false;
 }
@@ -352,9 +376,10 @@ bool ABossEnemyCharacter::RequestCrowdPush(FName _action)
 //現在の状態で選べる攻撃か調べる。
 bool ABossEnemyCharacter::CanUseTwoSwords() const
 {
-	if (m_arrowAction.IsNone() || m_bossPhase != EBossPhase::PhaseOne) { return true; }
+	if(m_arrowAction.IsNone() || m_bossPhase != EBossPhase::PhaseOne) { return true; }
+
 	const auto* player = Cast<AActionCharacter>(m_combatTarget);
-	const bool healthy = player && player->GetCurrentHP() > player->GetMaxHP() * .5f;
+	const bool healthy = player && player->GetCurrentHP() > player->GetMaxHP() * BossEnemyCharacterLimits::healthLine;
 	const bool pressed = m_summon->GetCloneCount() > 0 || (healthy && m_defense->IsTargetAttacking(m_combatTarget));
 	const float limit = pressed ? FMath::Lerp(m_dualHealth, 1.f, m_dualPressure) : m_dualHealth;
 	return GetHealth() <= GetMaxHealth() * limit;
@@ -364,36 +389,37 @@ bool ABossEnemyCharacter::CanUseTwoSwords() const
 bool ABossEnemyCharacter::IsActionAllowed(const FEnemyActionData& _action) const
 {
 	//刀を抜き終わってから攻撃を選ぶ。
-	if (m_approach && !m_approach->HasDrawn()) { return false; }
-	if (_action.m_actionId == m_ultimateAction && !m_ultimateAction.IsNone())
+	if(m_approach && !m_approach->HasDrawn()) { return false; }
+	if(_action.m_actionId == m_ultimateAction && !m_ultimateAction.IsNone())
 	{
 		const bool phaseReady = m_bossPhase == EBossPhase::PhaseOne || m_bossPhase == EBossPhase::PhaseTwo;
 		return phaseReady && !IsA<ABossShadow>() && m_ultimateCharge >= 1.f;
 	}
 
 	//序盤は一刀。影の盾はフェーズ2で攻撃を仕掛けてきた相手への反撃に使う。
-	if (_action.m_dualBlade && !CanUseTwoSwords()) { return false; }
-	if (!m_shieldMove.IsNone() && _action.m_actionId == m_shieldMove)
+	if(_action.m_dualBlade && !CanUseTwoSwords()) { return false; }
+	if(!m_shieldMove.IsNone() && _action.m_actionId == m_shieldMove)
 	{
-		if (m_bossPhase != EBossPhase::PhaseTwo || m_combat->HasTwoSwords()) { return false; }
+		if(m_bossPhase != EBossPhase::PhaseTwo || m_combat->HasTwoSwords()) { return false; }
+
 		auto* target = m_combatTarget.Get();
-		if (!IsValid(target)) { return false; }
+		if(!IsValid(target)) { return false; }
 
 		//近距離で正面から向き合う相手にも、先に盾を構えて反撃の構えを見せる。
 		const FVector facing = (GetActorLocation() - target->GetActorLocation()).GetSafeNormal2D();
 		const bool facingBoss = FVector::DotProduct(target->GetActorForwardVector(), facing) > 0.f;
-		if (!facingBoss && !m_defense->IsTargetAttacking(target)) { return false; }
+		if(!facingBoss && !m_defense->IsTargetAttacking(target)) { return false; }
 	}
 	const bool firstPhase = m_bossPhase == EBossPhase::PhaseOne;
 	const bool arrow = !m_arrowAction.IsNone() && _action.m_actionId == m_arrowAction;
-	if (arrow && firstPhase && GetHealth() > GetMaxHealth() * m_arrowHealth) { return false; }
+	if(arrow && firstPhase && GetHealth() > GetMaxHealth() * m_arrowHealth) { return false; }
 
 	//押し返しは人数がそろった時だけ選ぶ。
-	if (m_crowd && _action.m_actionId == m_crowd->m_action) { return m_crowd->CanPush(); }
+	if(m_crowd && _action.m_actionId == m_crowd->m_action) { return m_crowd->CanPush(); }
 
 	//BPから設定した敵のデータ。
 	const UBossData* data = GetBossData();
-	if (!data) { return true; }
+	if(!data) { return true; }
 
 	//このフェーズで選べる攻撃。
 	const TArray<FName>& allowedActions = m_bossPhase == EBossPhase::PhaseTwo ? data->m_phaseTwoActions : data->m_phaseOneActions;
@@ -406,11 +432,11 @@ float ABossEnemyCharacter::GetActionWeightMultiplier(const FEnemyActionData& _ac
 
 	//両フェーズで観察を使い、分身が多ければ広い攻撃も選ぶ。
 	float weight = m_observation->GetActionWeight(_action) * m_observation->MoveWeight(_action.m_actionId);
-	if (_action.m_dualBlade && (m_combat->HasTwoSwords() || m_bossPhase == EBossPhase::PhaseTwo))
+	if(_action.m_dualBlade && (m_combat->HasTwoSwords() || m_bossPhase == EBossPhase::PhaseTwo))
 	{
 		weight *= m_dualWeight;
 	}
-	if (m_summon->GetCloneCount() >= m_summon->m_cloneLimit && m_summon->m_crowdMoves.Contains(_action.m_actionId))
+	if(m_summon->GetCloneCount() >= m_summon->m_cloneLimit && m_summon->m_crowdMoves.Contains(_action.m_actionId))
 	{
 		weight *= m_summon->m_crowdWeight;
 	}
@@ -420,13 +446,13 @@ float ABossEnemyCharacter::GetActionWeightMultiplier(const FEnemyActionData& _ac
 //相手の攻撃や移動を観察する。
 void ABossEnemyCharacter::ObserveTarget(AActor* _target)
 {
-	if (IsCombatActive()) { m_observation->Observe(_target, GetBossData()); }
+	if(IsCombatActive()) { m_observation->Observe(_target, GetBossData()); }
 }
 
 //ダメージを受けた後の反応を行う。
 void ABossEnemyCharacter::OnAcceptedHit(AActor* _attacker)
 {
-	if (m_bossPhase == EBossPhase::PhaseOne && _attacker == m_combatTarget)
+	if(m_bossPhase == EBossPhase::PhaseOne && _attacker == m_combatTarget)
 	{
 		m_observation->RecordHit();
 	}
@@ -436,9 +462,10 @@ void ABossEnemyCharacter::OnAcceptedHit(AActor* _attacker)
 void ABossEnemyCharacter::RecordMoveResult(FName _move, bool _hit)
 {
 	const auto* player = Cast<APawn>(m_combatTarget.Get());
-	if (!player || !player->IsPlayerControlled()) { return; }
+	if(!player || !player->IsPlayerControlled()) { return; }
+
 	auto* boss = IsA<ABossShadow>() ? Cast<ABossEnemyCharacter>(GetOwner()) : this;
-	if (boss) { boss->m_observation->RecordMove(_move, _hit); }
+	if(boss) { boss->m_observation->RecordMove(_move, _hit); }
 }
 
 //行動終了後の状態を整える。
@@ -446,14 +473,15 @@ void ABossEnemyCharacter::OnActionEnded()
 {
 	m_tacticShield->SetVisibility(false);
 	m_observation->MarkBossActionEnded();
-	if (m_actionSuccess && !IsA<ABossShadow>()) { m_summon->PlanAfterAttack(); }
+	if(m_actionSuccess && !IsA<ABossShadow>()) { m_summon->PlanAfterAttack(); }
 }
 
 //次の戦闘に向けて状態を初期化する。
 void ABossEnemyCharacter::ResetEncounter()
 {
 	m_crowd->Reset();
-	if (!HasAuthority()) { return; }
+	if(!HasAuthority()) { return; }
+
 	m_ultimateCharge = 0.f;
 	m_nextArrowRetreat = 0.;
 
@@ -473,7 +501,7 @@ void ABossEnemyCharacter::EndPlay(const EEndPlayReason::Type _reason)
 {
 	EndIntroShade();
 	GetWorld()->GetTimerManager().ClearTimer(m_transitionTimer);
-	if (GetWorld() && m_spawnHandle.IsValid())
+	if(GetWorld() && m_spawnHandle.IsValid())
 	{
 		GetWorld()->RemoveOnActorSpawnedHandler(m_spawnHandle);
 	}
@@ -484,8 +512,13 @@ void ABossEnemyCharacter::EndPlay(const EEndPlayReason::Type _reason)
 bool ABossEnemyCharacter::IsRepositioning() const
 {
 	//影が振り始めた直後は、予約した追撃の時間まで構える。
-	if (m_summon && m_summon->IsWaitingForEcho()) { return true; }
-	return (m_summon && (m_summon->IsChanging() || m_summon->IsWaitingForSwap(this))) || (m_approach && m_approach->IsDrawing()) || (m_spacing && m_spacing->IsSpacing());
+	if(m_summon && m_summon->IsWaitingForEcho()) { return true; }
+
+	//影を呼んだ本体は、交代が始まるまで動ける。
+	if(m_summon && m_summon->IsChanging()) { return true; }
+	if(m_approach && m_approach->IsDrawing()) { return true; }
+
+	return m_spacing && m_spacing->IsSpacing();
 }
 
 //攻撃終了後の次の行動を準備する。
@@ -501,9 +534,9 @@ float ABossEnemyCharacter::TakeDamage(float _damage, const FDamageEvent& _event,
 	const EBossPhase phase = m_bossPhase;
 
 	//崩れた後の追撃は、通常時よりHPを削りやすくする。
-	float scale = FMath::Clamp(m_takenScale, .1f, 2.f);
-	if (m_defense->m_bGuardBroken) { scale *= FMath::Clamp(m_brokenDamageScale, 1.f, 2.f); }
+	float scale = FMath::Clamp(m_takenScale, BossEnemyCharacterLimits::minScale, BossEnemyCharacterLimits::maxScale);
+	if(m_defense->m_bGuardBroken) { scale *= FMath::Clamp(m_brokenDamageScale, 1.f, 2.f); }
 	const float taken = Super::TakeDamage(_damage * scale, _event, _instigator, _causer);
-	if (taken > 0.f && phase == m_bossPhase && IsCombatActive()) { m_posture->Hit(taken); }
+	if(taken > 0.f && phase == m_bossPhase && IsCombatActive()) { m_posture->Hit(taken); }
 	return taken;
 }

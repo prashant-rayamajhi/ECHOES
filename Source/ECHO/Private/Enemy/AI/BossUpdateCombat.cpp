@@ -38,16 +38,16 @@ namespace BossUpdateCombatTuning
 		const auto& agent = enemy.GetCharacterMovement()->GetNavAgentPropertiesRef();
 		auto* world = enemy.GetWorld();
 		auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(world);
-		if (!nav || FVector::Dist2D(start, clue) <= enemy.GetMeleeDistance()) { return false; }
+		if(!nav || FVector::Dist2D(start, clue) <= enemy.GetMeleeDistance()) { return false; }
 
 		const FVector extent(agent.AgentRadius * 2.f, agent.AgentRadius * 2.f, agent.AgentHeight);
 		for (float part : { 1.f, .75f, .5f, .25f })
 		{
 			FNavLocation floor;
-			if (!nav->ProjectPointToNavigation(FMath::Lerp(start, clue, part), floor, extent, &agent)) { continue; }
-			if (FVector::Dist2D(start, floor.Location) <= agent.AgentRadius) { continue; }
+			if(!nav->ProjectPointToNavigation(FMath::Lerp(start, clue, part), floor, extent, &agent)) { continue; }
+			if(FVector::Dist2D(start, floor.Location) <= agent.AgentRadius) { continue; }
 			const auto* path = nav->FindPathToLocationSynchronously(world, start, floor.Location, &enemy);
-			if (!path || !path->IsValid() || path->IsPartial()) { continue; }
+			if(!path || !path->IsValid() || path->IsPartial()) { continue; }
 			return ai.MoveToLocation(floor.Location, agent.AgentRadius, false) != EPathFollowingRequestResult::Failed;
 		}
 		return false;
@@ -77,7 +77,7 @@ void UBossUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 
 	//BTが判断に使う値の保存先。
 	UBlackboardComponent* blackboard = _ownerComp.GetBlackboardComponent();
-	if (!enemy || !blackboard) { return; }
+	if(!enemy || !blackboard) { return; }
 
 	//狙っている相手。
 	AActor* target = enemy->m_targeting->SelectTarget();
@@ -86,37 +86,37 @@ void UBossUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 	const bool forced = enemy->m_targeting->HasForcedTarget();
 
 	//初めて会う前は待機し、見失った後だけ最後に見た場所から探す。
-	if (!enemy->IsA<ABossShadow>() && enemy->IsCombatActive())
+	if(!enemy->IsA<ABossShadow>() && enemy->IsCombatActive())
 	{
 		//イベントで呼ばれたボスは、最初に入口の物音を調べる。
-		if (!m_lastSeen.IsSet() && enemy->IsEventEnemy())
+		if(!m_lastSeen.IsSet() && enemy->IsEventEnemy())
 		{
-			if (auto* player = UGameplayStatics::GetPlayerCharacter(enemy, 0))
+			if(auto* player = UGameplayStatics::GetPlayerCharacter(enemy, 0))
 			{
 				m_lastSeen = player->GetNavAgentLocation();
 			}
 		}
 		const bool visible = IsValid(target) && aiController->LineOfSightTo(target);
-		if (!forced && !enemy->m_targeting->m_trackPlayer && IsValid(target) &&
+		if(!forced && !enemy->m_targeting->m_trackPlayer && IsValid(target) &&
 			!visible && !enemy->IsActing() && enemy->GetDistanceTo(target) > enemy->m_targeting->m_range)
 		{
 			target = nullptr;
 		}
-		if (visible) { m_lastSeen = target->GetActorLocation(); }
-		if (IsValid(target) && m_searching)
+		if(visible) { m_lastSeen = target->GetActorLocation(); }
+		if(IsValid(target) && m_searching)
 		{
 			aiController->StopMovement();
 			m_searching = false;
 		}
-		if (!IsValid(target) && m_lastSeen.IsSet() && !enemy->IsActing() && !enemy->IsRepositioning() && !enemy->m_defense->IsBusy())
+		if(!IsValid(target) && m_lastSeen.IsSet() && !enemy->IsActing() && !enemy->IsRepositioning() && !enemy->m_defense->IsBusy())
 		{
 			const double now = enemy->GetWorld()->GetTimeSeconds();
-			if (now >= m_nextLook && (!m_searching || aiController->GetMoveStatus() == EPathFollowingStatus::Idle))
+			if(now >= m_nextLook && (!m_searching || aiController->GetMoveStatus() == EPathFollowingStatus::Idle))
 			{
 				FNavLocation point;
 				auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(enemy->GetWorld());
 				const bool approaching = BossUpdateCombatTuning::ApproachClue(*aiController, *enemy, m_lastSeen.GetValue());
-				if (!approaching && nav && (nav->GetRandomReachablePointInRadius(m_lastSeen.GetValue(), m_searchRadius, point) || nav->GetRandomReachablePointInRadius(enemy->GetActorLocation(), m_searchRadius, point)))
+				if(!approaching && nav && (nav->GetRandomReachablePointInRadius(m_lastSeen.GetValue(), m_searchRadius, point) || nav->GetRandomReachablePointInRadius(enemy->GetActorLocation(), m_searchRadius, point)))
 				{
 					aiController->MoveToLocation(point.Location);
 				}
@@ -126,17 +126,17 @@ void UBossUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 		}
 	}
 
-	if (!IsValid(target) && enemy->IsActing()) enemy->CancelAction();
+	if(!IsValid(target) && enemy->IsActing()) enemy->CancelAction();
 
 	enemy->m_combatTarget = target;
 	enemy->CheckComboRange();
 
 	//囲まれていて行動できる時は、通常の抽選より先に押し返す。
-	if (auto* boss = Cast<ABossEnemyCharacter>(enemy); boss && !forced && boss->m_crowd->TryPush())
+	if(auto* boss = Cast<ABossEnemyCharacter>(enemy); boss && !forced && boss->m_crowd->TryPush())
 	{
 		target = boss->m_combatTarget.Get();
 	}
-	if (auto* boss = Cast<ABossEnemyCharacter>(enemy))
+	if(auto* boss = Cast<ABossEnemyCharacter>(enemy))
 	{
 		boss->UpdateUltimate(_delta);
 		boss->TryTactic(aiController);
@@ -157,7 +157,7 @@ void UBossUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 	bool canMove = canDecide && !enemy->m_stationary && enemy->GetPendingComboId().IsNone() && distance > enemy->GetMeleeDistance() + BossUpdateCombatTuning::rangeMargin;
 
 	//道がない間はBTの移動を繰り返さず、足元を確かめる移動に任せる。
-	if (canMove && enemy->m_targeting->m_trackPlayer && IsValid(target))
+	if(canMove && enemy->m_targeting->m_trackPlayer && IsValid(target))
 	{
 		const FVector start = enemy->GetNavAgentLocation();
 		const FVector goal = target->GetActorLocation();
@@ -168,5 +168,5 @@ void UBossUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 	blackboard->SetValueAsBool(TEXT("CanMove"), canMove);
 	blackboard->SetValueAsFloat(TEXT("Distance"), distance);
 
-	if (alive && target && aiController->LineOfSightTo(target)) { enemy->ObserveTarget(target); }
+	if(alive && target && aiController->LineOfSightTo(target)) { enemy->ObserveTarget(target); }
 }

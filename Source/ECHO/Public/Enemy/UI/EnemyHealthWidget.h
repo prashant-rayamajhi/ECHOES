@@ -57,7 +57,6 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Enemy|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> m_phaseText;
 
-public:
 
 	//ボスHPの枠と中身が中央から開く時間。
 	UPROPERTY(EditAnywhere, Category = "Enemy|UI", meta = (ClampMin = "0"))
@@ -101,7 +100,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI")
 	FText m_riseText = NSLOCTEXT("EnemyUI", "Rise", "再起");
 
-public:
 	//このWidgetを頭上の体勢ゲージとして使う。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI")
 	bool m_postureMode = false;
@@ -130,7 +128,6 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Enemy|UI", meta = (BindWidgetAnimOptional))
 	TObjectPtr<UWidgetAnimation> m_phaseAura;
 
-public:
 	//フェーズ2のオーラを表示するBP内の画像名。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI")
 	FName m_phaseGlowName = TEXT("AuraVeil");
@@ -148,6 +145,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> m_breakGlow;
 
+private:
 	//体勢崩れの光が消えるまでの秒数。
 	float m_breakFlashLeft = 0.f;
 

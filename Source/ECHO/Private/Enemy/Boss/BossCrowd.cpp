@@ -1,4 +1,4 @@
-#include "Enemy/Boss/BossCrowd.h"
+﻿#include "Enemy/Boss/BossCrowd.h"
 #include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Boss/BossEnemyCharacter.h"
 #include "Enemy/Boss/BossShadow.h"
@@ -28,16 +28,12 @@ namespace BossCrowdTuning
 //近さと高さを調べ、壁越しの相手を除く。
 bool UBossCrowd::IsNear(ACharacter* _target) const
 {
-	if (!IsValid(_target) || _target == GetOwner() || _target->IsHidden() || !_target->CanBeDamaged())
-	{
-		return false;
-	}
+	if(!IsValid(_target) || _target == GetOwner() || _target->IsHidden() || !_target->CanBeDamaged()) { return false; }
+
 	const FVector start = GetOwner()->GetActorLocation();
 	const FVector end = _target->GetActorLocation();
-	if (FVector::DistSquared2D(start, end) > FMath::Square(m_radius) || FMath::Abs(start.Z - end.Z) > m_height)
-	{
-		return false;
-	}
+	if(FVector::DistSquared2D(start, end) > FMath::Square(m_radius) || FMath::Abs(start.Z - end.Z) > m_height) { return false; }
+
 	FCollisionQueryParams query;
 	query.AddIgnoredActor(GetOwner());
 	query.AddIgnoredActor(_target);
@@ -53,23 +49,21 @@ void UBossCrowd::GetTargets(TArray<ACharacter*>& _targets, int32& _clones) const
 	for (TActorIterator<AGhostCharacter> it(GetWorld()); it; ++it)
 	{
 		auto* ghost = *it;
-		if (!UEnemyTargeting::IsAvailableClone(ghost) || !IsNear(ghost)) { continue; }
+		if(!UEnemyTargeting::IsAvailableClone(ghost) || !IsNear(ghost)) { continue; }
 		_targets.AddUnique(ghost);
 		++_clones;
 	}
 	auto* player = UGameplayStatics::GetPlayerCharacter(this, 0);
-	if (IsNear(player)) { _targets.AddUnique(player); }
+	if(IsNear(player)) { _targets.AddUnique(player); }
 }
 
 //気絶中や空中では新しい技を始めない。
 bool UBossCrowd::CanPush() const
 {
 	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (!m_enabled || !boss || boss->IsA<ABossShadow>() || !boss->IsCombatActive() || boss->GetCharacterMovement()->IsFalling())
-	{
-		return false;
-	}
-	if (GetWorld()->GetTimeSeconds() < m_nextTime) { return false; }
+	if(!m_enabled || !boss || boss->IsA<ABossShadow>() || !boss->IsCombatActive() || boss->GetCharacterMovement()->IsFalling()) { return false; }
+	if(GetWorld()->GetTimeSeconds() < m_nextTime) { return false; }
+
 	TArray<ACharacter*> targets;
 	int32 clones = 0;
 	GetTargets(targets, clones);
@@ -87,7 +81,7 @@ void UBossCrowd::UpdateBlock()
 	auto* ai = boss ? Cast<AAIController>(boss->GetController()) : nullptr;
 	const bool moving = ai && ai->GetMoveStatus() == EPathFollowingStatus::Moving;
 	const bool facingThreat = boss && IsValid(boss->m_combatTarget) && !boss->IsActing();
-	if (!boss || (!moving && !facingThreat) || !boss->IsCombatActive())
+	if(!boss || (!moving && !facingThreat) || !boss->IsCombatActive())
 	{
 		m_blockSince = -1.;
 		return;
@@ -96,7 +90,7 @@ void UBossCrowd::UpdateBlock()
 	//少しずつ進んでいる時は、足止めとみなさない。
 	const FVector place = boss->GetActorLocation();
 	const float travel = FVector::Dist2D(place, m_lastPlace);
-	if (m_blockSince < 0. || travel >= m_blockTravel)
+	if(m_blockSince < 0. || travel >= m_blockTravel)
 	{
 		m_lastPlace = place;
 		m_blockSince = GetWorld()->GetTimeSeconds();
@@ -108,19 +102,19 @@ bool UBossCrowd::TryPush()
 {
 	UpdateBlock();
 	auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (!boss || !boss->HasAuthority() || !CanPush()) { return false; }
+	if(!boss || !boss->HasAuthority() || !CanPush()) { return false; }
 
 	//遠くのプレイヤーとの距離で、足元の分身への反撃を止めない。
 	TArray<ACharacter*> targets;
 	int32 clones = 0;
 	GetTargets(targets, clones);
 	AActor* previous = boss->m_combatTarget.Get();
-	if (targets.IsEmpty()) { return false; }
-	
+	if(targets.IsEmpty()) { return false; }
+
 	//包囲から抜ける技を、周回の終了まで待たせない。
-	if (boss->m_spacing && boss->m_spacing->IsSpacing()) { boss->m_spacing->Stop(); }
-	if (!targets.Contains(Cast<ACharacter>(previous))) { boss->m_combatTarget = targets[0]; }
-	if (!boss->RequestCrowdPush(m_action))
+	if(boss->m_spacing && boss->m_spacing->IsSpacing()) { boss->m_spacing->Stop(); }
+	if(!targets.Contains(Cast<ACharacter>(previous))) { boss->m_combatTarget = targets[0]; }
+	if(!boss->RequestCrowdPush(m_action))
 	{
 		boss->m_combatTarget = previous;
 		return false;
@@ -134,15 +128,11 @@ bool UBossCrowd::TryPush()
 void UBossCrowd::Release()
 {
 	auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (!boss || !boss->HasAuthority() || !boss->IsCombatActive() || !boss->IsActing())
-	{
-		return;
-	}
+	if(!boss || !boss->HasAuthority() || !boss->IsCombatActive() || !boss->IsActing()) { return; }
+
 	const auto* action = boss->GetActiveAction();
-	if (!action || action->m_actionId != m_action || m_lastSerial == boss->m_actionSerial)
-	{
-		return;
-	}
+	if(!action || action->m_actionId != m_action || m_lastSerial == boss->m_actionSerial) { return; }
+
 	m_lastSerial = boss->m_actionSerial;
 	m_nextTime = GetWorld()->GetTimeSeconds() + m_cooldown;
 
@@ -153,24 +143,25 @@ void UBossCrowd::Release()
 	for (auto* target : targets)
 	{
 		auto* move = target->GetCharacterMovement();
-		if (!move || !move->IsActive() || move->MovementMode == MOVE_None) { continue; }
+		if(!move || !move->IsActive() || move->MovementMode == MOVE_None) { continue; }
 		FVector direction = (target->GetActorLocation() - boss->GetActorLocation()).GetSafeNormal2D();
-		if (direction.IsNearlyZero()) { direction = boss->GetActorForwardVector(); }
+		if(direction.IsNearlyZero()) { direction = boss->GetActorForwardVector(); }
 
 		//相手の空中ブレーキで短くなる分を、最初の勢いに加える。
 		const float distance = FMath::Clamp(m_distance, BossCrowdTuning::minDistance, BossCrowdTuning::maxDistance);
 		const float brake = FMath::Max(0.f, move->BrakingDecelerationFalling);
 		FVector speed = direction * (distance / airTime + brake * airTime * BossCrowdTuning::half);
 		speed.Z = FMath::Abs(move->GetGravityZ()) * airTime * BossCrowdTuning::half;
-		if (auto* ai = Cast<AAIController>(target->GetController())) { ai->StopMovement(); }
+		if(auto* ai = Cast<AAIController>(target->GetController())) { ai->StopMovement(); }
 		target->LaunchCharacter(speed, true, true);
 	}
 
 	//見た目と音の素材はBPに保存したものを使う。
-	if (GetNetMode() == NM_DedicatedServer) { return; }
+	if(GetNetMode() == NM_DedicatedServer) { return; }
+
 	const FVector floor = boss->GetActorLocation() - FVector(0, 0, boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	if (m_fx) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_fx, floor); }
-	if (m_sound && boss->m_audio)
+	if(m_fx) { UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_fx, floor); }
+	if(m_sound && boss->m_audio)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, m_sound, floor, FRotator::ZeroRotator, 1.f, 1.f, 0.f, boss->m_audio->m_range, boss->m_audio->m_limit, boss);
 	}

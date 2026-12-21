@@ -30,34 +30,49 @@ namespace BossPeformActionTuning
 {
 	//退避先に必要な余裕。
 	constexpr auto retreatMargin = 10.f;
+
 	//歩ける場所を探す横幅。
 	constexpr auto navWidth = 25;
+
 	//歩ける場所を探す高さ。
 	constexpr auto navHeight = 50;
+
 	//距離の判定に持たせる余裕。
 	constexpr auto rangeMargin = 20.f;
+
 	//接近しすぎないための余裕。
 	constexpr auto closeMargin = 30.f;
+
 	//相手へ近づく時の速度。
 	constexpr auto approachSpeed = 50.f;
+
 	//命中範囲に持たせる余裕。
 	constexpr auto hitMargin = .08f;
+
 	//直線距離に対して許す経路の長さ。
 	constexpr auto pathRatio = 1.15f;
+
 	//突進中の加速の強さ。
 	constexpr auto dashAccel = 8.f;
+
 	//届く距離の判定に使う余裕。
 	constexpr auto reachMargin = 35.f;
+
 	//突進を始めるまでの時間。
 	constexpr auto dashDelay = .125f;
+
 	//次の確認までの時間。
 	constexpr auto checkDelay = .1;
+
 	//停止位置の余裕。
 	constexpr auto stopMargin = 5.f;
+
 	//追跡を待つ制限時間。
 	constexpr auto chaseTimeout = 4.f;
+
 	//再生速度の下限。
 	constexpr auto minRate = .1f;
+
 	//区間の時間の下限。
 	constexpr auto minStepTime = .05f;
 }
@@ -68,15 +83,16 @@ namespace
 	bool NeedsRetreat(AEnemyCharacterBase& _enemy, float _distance)
 	{
 		const auto* minion = Cast<AMinionEnemyCharacter>(&_enemy);
-		if (minion && minion->m_role == EMinionRole::Shield) { return false; }
-		if (minion && _enemy.CanRushAttack(_distance)) { return false; }
+		if(minion && minion->m_role == EMinionRole::Shield) { return false; }
+		if(minion && _enemy.CanRushAttack(_distance)) { return false; }
+
 		return _distance < _enemy.GetMeleeDistance() - BossPeformActionTuning::closeMargin;
 	}
 
 	//後ろに退避できる場所があるか調べる。
 	bool HasRetreatSpace(AEnemyCharacterBase* enemy)
 	{
-		if (!enemy || !IsValid(enemy->m_combatTarget)) { return false; }
+		if(!enemy || !IsValid(enemy->m_combatTarget)) { return false; }
 
 		//調べ始める位置。
 		const FVector start = enemy->GetActorLocation();
@@ -95,7 +111,7 @@ namespace
 
 		//キャラクターの当たり判定。
 		const auto* capsule = enemy->GetCapsuleComponent();
-		if (enemy->GetWorld()->SweepSingleByChannel(hit, start, FVector(end.X, end.Y, start.Z), FQuat::Identity, ECC_Pawn, 
+		if(enemy->GetWorld()->SweepSingleByChannel(hit, start, FVector(end.X, end.Y, start.Z), FQuat::Identity, ECC_Pawn,
 			FCollisionShape::MakeCapsule(capsule->GetScaledCapsuleRadius(), capsule->GetScaledCapsuleHalfHeight()),params))
 		{
 			return false;
@@ -114,7 +130,7 @@ namespace
 		const FVector nextFeet(end.X, end.Y, feet);
 		const float width = BossPeformActionTuning::navWidth;
 		const FVector searchArea(width, width, BossPeformActionTuning::navHeight);
-		if (!nav || !nav->ProjectPointToNavigation(nextFeet, floor, searchArea)) { return false; }
+		if(!nav || !nav->ProjectPointToNavigation(nextFeet, floor, searchArea)) { return false; }
 
 		//今の足元と退避先の床との高さの差。
 		const float stepHeight = FMath::Abs(floor.Location.Z - feet);
@@ -135,16 +151,16 @@ namespace
 		//長椅子などで相手の足元に道がない場合は、剣が届く近くの床を目指す。
 		auto* target = Cast<ACharacter>(enemy->m_combatTarget.Get());
 		auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(enemy->GetWorld());
-		if (nav && target)
+		if(nav && target)
 		{
 			const FVector feet = target->GetNavAgentLocation();
 			const FVector extent(distance, distance, enemy->GetCharacterMovement()->MaxStepHeight);
 			FNavLocation floor;
 			const auto& agent = enemy->GetCharacterMovement()->GetNavAgentPropertiesRef();
-			if (nav->ProjectPointToNavigation(feet, floor, extent, &agent))
+			if(nav->ProjectPointToNavigation(feet, floor, extent, &agent))
 			{
 				const float offset = FVector::Dist2D(feet, floor.Location);
-				if (offset > KINDA_SMALL_NUMBER)
+				if(offset > KINDA_SMALL_NUMBER)
 				{
 					request.SetGoalLocation(floor.Location);
 					request.SetAcceptanceRadius(FMath::Max(1.f, distance - offset));
@@ -153,12 +169,12 @@ namespace
 		}
 
 		//道がない時は、床を伝って歩くボスの速度をリセットしない。
-		if (enemy->IsA<ABossEnemyCharacter>() && ai->GetMoveStatus() == EPathFollowingStatus::Idle)
+		if(enemy->IsA<ABossEnemyCharacter>() && ai->GetMoveStatus() == EPathFollowingStatus::Idle)
 		{
 			const FVector start = enemy->GetNavAgentLocation();
 			const FVector goal = request.IsMoveToActorRequest() ? enemy->m_combatTarget->GetActorLocation() : request.GetGoalLocation();
 			auto* path = UNavigationSystemV1::FindPathToLocationSynchronously(enemy->GetWorld(), start, goal, enemy);
-			if (!path || !path->IsValid()) { return EPathFollowingRequestResult::Failed; }
+			if(!path || !path->IsValid()) { return EPathFollowingRequestResult::Failed; }
 		}
 		return ai->MoveTo(request).Code;
 	}
@@ -180,36 +196,31 @@ bool UBossPeformAction::StartAttack(UBehaviorTreeComponent& _ownerComp)
 
 	//処理の対象となる敵。
 	auto* enemy = ai ? Cast<AEnemyCharacterBase>(ai->GetPawn()) : nullptr;
-	if (!enemy || !IsValid(enemy->m_combatTarget)) { return false; }
+	if(!enemy || !IsValid(enemy->m_combatTarget)) { return false; }
 
 	//順番を取った後に仲間が移動した場合も、同じ場所から斬り込まない。
-	if (const auto* formation = enemy->FindComponentByClass<UMinionFormation>())
+	if(const auto* formation = enemy->FindComponentByClass<UMinionFormation>())
 	{
 		const auto* director = enemy->GetWorld()->GetSubsystem<UMinionCombatDirector>();
-		if (director && !director->HasAttackRoom(*formation, *enemy->m_combatTarget)) { return false; }
+		if(director && !director->HasAttackRoom(*formation, *enemy->m_combatTarget)) { return false; }
 	}
 
 	//固定砲台以外は、剣が届く間合いに入ってから攻撃する。
-	if (!enemy->m_stationary)
+	if(!enemy->m_stationary)
 	{
 		const float distance = FVector::Dist2D(enemy->GetActorLocation(), enemy->m_combatTarget->GetActorLocation());
-		if (distance > FMath::Max(m_attackDist, enemy->GetMeleeDistance()) + BossPeformActionTuning::rangeMargin)
-		{
-			return false;
-		}
+		if(distance > FMath::Max(m_attackDist, enemy->GetMeleeDistance()) + BossPeformActionTuning::rangeMargin) { return false; }
+
 		//雑魚敵は攻撃が届くなら、退避を繰り返さず攻撃へ進む。
 		const bool tooClose = NeedsRetreat(*enemy, distance);
-		if (tooClose && !enemy->GetCharacterMovement()->IsFalling() && enemy->GetReadyAction(m_retreatAction))
-		{
-			return false;
-		}
+		if(tooClose && !enemy->GetCharacterMovement()->IsFalling() && enemy->GetReadyAction(m_retreatAction)) { return false; }
 	}
 
 	//影の追撃が可能なら、通常の抽選より先に使う。
 	auto* boss = Cast<ABossEnemyCharacter>(enemy);
 	const double now = enemy->GetWorld()->GetTimeSeconds();
 	const bool followed = boss && boss->m_summon && boss->m_summon->TryEcho(*boss, now);
-	if (!followed && !enemy->RequestAction()) { return false; }
+	if(!followed && !enemy->RequestAction()) { return false; }
 
 	m_serial = enemy->m_actionSerial;
 
@@ -222,11 +233,11 @@ bool UBossPeformAction::StartAttack(UBehaviorTreeComponent& _ownerComp)
 //突進で相手に追いつけるか調べる。
 bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float& _hitEnd, float& _moveStart) const
 {
-	if (!_enemy || !IsValid(_enemy->m_combatTarget) || m_rushSpeed <= 0.f) { return false; }
+	if(!_enemy || !IsValid(_enemy->m_combatTarget) || m_rushSpeed <= 0.f) { return false; }
 
 	//使用する行動の設定。
 	const auto* action = _enemy->GetReadyAction(_rush);
-	if (!action || !action->m_montage || !_enemy->GetPendingComboId().IsNone()) { return false; }
+	if(!action || !action->m_montage || !_enemy->GetPendingComboId().IsNone()) { return false; }
 
 	//敵の行動を操作するAI。
 	AAIController* ai = Cast<AAIController>(_enemy->GetController());
@@ -240,30 +251,27 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 	//相手までの距離。
 	const float distance = FVector::Dist2D(start, target->GetActorLocation());
 	const float stop = GetRushStop(*_enemy, _rush);
-	if (!ai || !ai->LineOfSightTo(target) || distance <= FMath::Max(stop, m_rushMin) || distance > m_rushRange)
-	{
-		return false;
-	}
+	if(!ai || !ai->LineOfSightTo(target) || distance <= FMath::Max(stop, m_rushMin) || distance > m_rushRange) { return false; }
 
-	if (_enemy->GetWorld()->GetTimeSeconds() - m_chaseStart < m_chaseDelay) { return false; }
+	if(_enemy->GetWorld()->GetTimeSeconds() - m_chaseStart < m_chaseDelay) { return false; }
 
 	//相手へ向かう方向。
 	const FVector toward = (target->GetActorLocation() - start).GetSafeNormal2D();
 
 	//向いている方向。
 	const float facing = FVector::DotProduct(_enemy->GetActorForwardVector().GetSafeNormal2D(), toward);
-	if (facing < FMath::Cos(FMath::DegreesToRadians(m_rushAngle))) { return false; }
+	if(facing < FMath::Cos(FMath::DegreesToRadians(m_rushAngle))) { return false; }
 
 	//相手が離れる速さ。
 	const float escapeSpeed = FVector::DotProduct(target->GetVelocity(), toward);
-	if (escapeSpeed < -BossPeformActionTuning::approachSpeed) { return false; }
+	if(escapeSpeed < -BossPeformActionTuning::approachSpeed) { return false; }
 
 	_hitEnd = 0.f;
 	for (const auto& notify : action->m_montage->Notifies)
 	{
 		//動作の判定に使う時間の幅。
 		const auto* window = Cast<UBossCombatWindow>(notify.NotifyStateClass);
-		if (window && window->m_window == EBossWindow::Damage)
+		if(window && window->m_window == EBossWindow::Damage)
 		{
 			_hitEnd = (notify.GetTriggerTime() + notify.GetDuration()) / FMath::Max(BossPeformActionTuning::minRate, _enemy->GetAttackRate(*action) * action->m_montage->RateScale);
 			break;
@@ -272,11 +280,11 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 
 	//再生する区間。
 	const int32 section = action->m_montage->GetSectionIndex(m_moveSection);
-	if (section == INDEX_NONE && _rush != m_dualRush) { return false; }
+	if(section == INDEX_NONE && _rush != m_dualRush) { return false; }
 
 	//区間が終わる再生位置。
 	float sectionEnd = action->m_montage->GetPlayLength();
-	if (section != INDEX_NONE)
+	if(section != INDEX_NONE)
 	{
 		action->m_montage->GetSectionStartAndEndTime(section, _moveStart, sectionEnd);
 	}
@@ -288,11 +296,11 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 
 	//処理に使う時間。
 	const float time = _hitEnd - BossPeformActionTuning::hitMargin;
-	if (time <= _moveStart) { return false; }
+	if(time <= _moveStart) { return false; }
 
 	//相手の移動を先読みした位置。
 	const FVector predicted = target->GetActorLocation() + target->GetVelocity() * time;
-	if (FMath::Abs(predicted.Z - start.Z) > m_heightLimit) { return false; }
+	if(FMath::Abs(predicted.Z - start.Z) > m_heightLimit) { return false; }
 
 	//進行方向の障害物の情報。
 	FHitResult wall;
@@ -300,21 +308,15 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 	//生成や当たり判定に使う設定。
 	FCollisionQueryParams params(SCENE_QUERY_STAT(DashReach), false, _enemy);
 	params.AddIgnoredActor(target);
-	if (_enemy->GetWorld()->LineTraceSingleByChannel(wall, start, predicted, ECC_Visibility, params))
-	{
-		return false;
-	}
+	if(_enemy->GetWorld()->LineTraceSingleByChannel(wall, start, predicted, ECC_Visibility, params)) { return false; }
 
 	//目的地までの移動経路。
 	auto* path = UNavigationSystemV1::FindPathToLocationSynchronously(_enemy->GetWorld(), start, predicted, _enemy);
-	if (!path || !path->IsValid() || path->IsPartial()) { return false; }
+	if(!path || !path->IsValid() || path->IsPartial()) { return false; }
 
 	//目的地までの直線距離。
 	const float direct = FVector::Dist2D(start, predicted);
-	if (path->GetPathLength() > direct * BossPeformActionTuning::pathRatio + BossPeformActionTuning::rangeMargin)
-	{
-		return false;
-	}
+	if(path->GetPathLength() > direct * BossPeformActionTuning::pathRatio + BossPeformActionTuning::rangeMargin) { return false; }
 
 	//加速の強さ。
 	const float accel = FMath::Max(_enemy->GetCharacterMovement()->MaxAcceleration, m_rushSpeed * BossPeformActionTuning::dashAccel);
@@ -330,10 +332,7 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 
 	//移動する距離。
 	const float travel = speed * ramp + .5f * accel * ramp * ramp + m_rushSpeed * (travelTime - ramp);
-	if (path->GetPathLength() > travel + FMath::Max(0.f, stop - BossPeformActionTuning::reachMargin))
-	{
-		return false;
-	}
+	if(path->GetPathLength() > travel + FMath::Max(0.f, stop - BossPeformActionTuning::reachMargin)) { return false; }
 
 	//相手との距離を縮める速さ。
 	const float closing = _enemy->GetCharacterMovement()->MaxWalkSpeed - escapeSpeed;
@@ -349,7 +348,8 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 //技ごとに剣が届く停止距離を返す。
 float UBossPeformAction::GetRushStop(const AEnemyCharacterBase& _enemy, FName _rush) const
 {
-	if (_rush == m_dualRush && m_dualStopDist > 0.f) { return m_dualStopDist; }
+	if(_rush == m_dualRush && m_dualStopDist > 0.f) { return m_dualStopDist; }
+
 	return FMath::Max(m_attackDist, _enemy.GetMeleeDistance());
 }
 
@@ -367,17 +367,16 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 
 	//移動を始める再生位置。
 	float moveStart = 0.f;
-	if (!enemy || enemy->GetWorld()->GetTimeSeconds() < m_nextCheck) { return false; }
+	if(!enemy || enemy->GetWorld()->GetTimeSeconds() < m_nextCheck) { return false; }
+
 	m_nextCheck = enemy->GetWorld()->GetTimeSeconds() + BossPeformActionTuning::checkDelay;
 	const FName rush = enemy->m_combat->HasTwoSwords() && !m_dualRush.IsNone() ? m_dualRush : m_rushAction;
 
 	//攻撃開始で速度が消える前に、追跡でついた前向きの勢いを覚える。
 	auto* move = enemy->GetCharacterMovement();
 	const FVector entryVelocity = move->Velocity;
-	if (!CanCatch(enemy, rush, hitEnd, moveStart) || !enemy->RequestAction(rush))
-	{
-		return false;
-	}
+	if(!CanCatch(enemy, rush, hitEnd, moveStart) || !enemy->RequestAction(rush)) { return false; }
+
 	m_fast = true;
 	m_serial = enemy->m_actionSerial;
 
@@ -394,7 +393,7 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 
 	//経路が取れたときだけ、間合いを守りながら前進の勢いを戻す。
 	const float stop = GetRushStop(*enemy, rush);
-	if (MoveToRange(ai, enemy, stop) == EPathFollowingRequestResult::RequestSuccessful)
+	if(MoveToRange(ai, enemy, stop) == EPathFollowingRequestResult::RequestSuccessful)
 	{
 		const FVector toward = enemy->m_combatTarget->GetActorLocation() - enemy->GetActorLocation();
 		const FVector forward = toward.GetSafeNormal2D();
@@ -409,7 +408,8 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 //突進を止めて移動設定を戻す。
 void UBossPeformAction::StopRush(UBehaviorTreeComponent& _ownerComp)
 {
-	if (!m_rushing) { return; }
+	if(!m_rushing) { return; }
+
 	m_rushing = false;
 
 	//敵の行動を操作するAI。
@@ -420,15 +420,15 @@ void UBossPeformAction::StopRush(UBehaviorTreeComponent& _ownerComp)
 
 	//段差を移動中か。
 	const bool traversing = enemy && enemy->m_traversal->IsTraversing();
-	if (ai && !traversing) { ai->StopMovement(); }
+	if(ai && !traversing) { ai->StopMovement(); }
 
-	if (enemy)
+	if(enemy)
 	{
 		//移動を管理する部品。
 		auto* move = enemy->GetCharacterMovement();
 		move->MaxWalkSpeed = m_oldSpeed;
 		move->MaxAcceleration = m_oldAccel;
-		if (!traversing) { move->StopMovementImmediately(); }
+		if(!traversing) { move->StopMovementImmediately(); }
 	}
 }
 
@@ -445,21 +445,12 @@ EBTNodeResult::Type UBossPeformAction::ExecuteTask(UBehaviorTreeComponent& _owne
 	m_retreating = false;
 	m_serial = INDEX_NONE;
 	m_nextCheck = 0.;
-	if (!enemy || !IsValid(enemy->m_combatTarget) || !enemy->CanDecide())
-	{
-		return EBTNodeResult::Failed;
-	}
+	if(!enemy || !IsValid(enemy->m_combatTarget) || !enemy->CanDecide()) { return EBTNodeResult::Failed; }
 
 	const auto* formation = enemy->FindComponentByClass<UMinionFormation>();
-	if (formation && !formation->HasTurn())
-	{
-		return EBTNodeResult::Failed;
-	}
+	if(formation && !formation->HasTurn()) { return EBTNodeResult::Failed; }
 
-	if (enemy->m_stationary)
-	{
-		return StartAttack(_ownerComp) ? EBTNodeResult::InProgress : EBTNodeResult::Failed;
-	}
+	if(enemy->m_stationary) { return StartAttack(_ownerComp) ? EBTNodeResult::InProgress : EBTNodeResult::Failed; }
 
 	m_chaseStart = enemy->GetWorld()->GetTimeSeconds();
 
@@ -468,9 +459,9 @@ EBTNodeResult::Type UBossPeformAction::ExecuteTask(UBehaviorTreeComponent& _owne
 
 	//雑魚敵は攻撃が届くなら、退避を繰り返さず攻撃へ進む。
 	const bool tooClose = NeedsRetreat(*enemy, distance);
-	if (tooClose && enemy->GetCharacterMovement()->IsMovingOnGround() && (enemy->GetReadyAction(m_retreatAction) || HasRetreatSpace(enemy)))
+	if(tooClose && enemy->GetCharacterMovement()->IsMovingOnGround() && (enemy->GetReadyAction(m_retreatAction) || HasRetreatSpace(enemy)))
 	{
-		if (!m_retreatAction.IsNone() && enemy->RequestAction(m_retreatAction))
+		if(!m_retreatAction.IsNone() && enemy->RequestAction(m_retreatAction))
 		{
 			m_serial = enemy->m_actionSerial;
 
@@ -482,7 +473,7 @@ EBTNodeResult::Type UBossPeformAction::ExecuteTask(UBehaviorTreeComponent& _owne
 
 		//相手から離れる方向。
 		FVector away = (enemy->GetActorLocation() - enemy->m_combatTarget->GetActorLocation()).GetSafeNormal2D();
-		if (away.IsNearlyZero()) { away = -enemy->GetActorForwardVector(); }
+		if(away.IsNearlyZero()) { away = -enemy->GetActorForwardVector(); }
 
 		//移動の目的地。
 		const FVector goal = enemy->m_combatTarget->GetActorLocation() + away * enemy->GetMeleeDistance();
@@ -491,7 +482,7 @@ EBTNodeResult::Type UBossPeformAction::ExecuteTask(UBehaviorTreeComponent& _owne
 		m_rushing = true;
 		m_retreating = true;
 		m_deadline = enemy->GetWorld()->GetTimeSeconds() + 2.f;
-		if (ai->MoveToLocation(goal, BossPeformActionTuning::stopMargin, false, true, true, true, nullptr, false) == EPathFollowingRequestResult::Failed)
+		if(ai->MoveToLocation(goal, BossPeformActionTuning::stopMargin, false, true, true, true, nullptr, false) == EPathFollowingRequestResult::Failed)
 		{
 			StopRush(_ownerComp);
 			return EBTNodeResult::Failed;
@@ -499,20 +490,20 @@ EBTNodeResult::Type UBossPeformAction::ExecuteTask(UBehaviorTreeComponent& _owne
 		return EBTNodeResult::InProgress;
 	}
 
-	if (distance <= m_rushMin && StartAttack(_ownerComp)) { return EBTNodeResult::InProgress; }
+	if(distance <= m_rushMin && StartAttack(_ownerComp)) { return EBTNodeResult::InProgress; }
 
 	const float chaseRange = FMath::Max(m_attackDist, enemy->GetMeleeDistance()) + BossPeformActionTuning::rangeMargin;
-	if (distance > chaseRange && enemy->GetPendingComboId().IsNone() && enemy->GetCharacterMovement()->IsMovingOnGround())
+	if(distance > chaseRange && enemy->GetPendingComboId().IsNone() && enemy->GetCharacterMovement()->IsMovingOnGround())
 	{
 		m_oldSpeed = enemy->GetCharacterMovement()->MaxWalkSpeed;
 		m_oldAccel = enemy->GetCharacterMovement()->MaxAcceleration;
 		m_rushing = true;
 		m_deadline = enemy->GetWorld()->GetTimeSeconds() + distance / FMath::Max(1.f, m_oldSpeed) + BossPeformActionTuning::chaseTimeout;
-		if (TryDash(_ownerComp)) { return EBTNodeResult::InProgress; }
-		if (MoveToRange(ai, enemy, FMath::Max(m_attackDist, enemy->GetMeleeDistance())) == EPathFollowingRequestResult::Failed)
+		if(TryDash(_ownerComp)) { return EBTNodeResult::InProgress; }
+		if(MoveToRange(ai, enemy, FMath::Max(m_attackDist, enemy->GetMeleeDistance())) == EPathFollowingRequestResult::Failed)
 		{
 			//経路のないボスは、安全な床を確かめながら歩く処理に任せる。
-			if (enemy->IsA<ABossEnemyCharacter>() && ai->GetMoveStatus() == EPathFollowingStatus::Idle)
+			if(enemy->IsA<ABossEnemyCharacter>() && ai->GetMoveStatus() == EPathFollowingStatus::Idle)
 			{
 				m_rushing = false;
 			}
@@ -532,14 +523,14 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 
 	//処理の対象となる敵。
 	auto* enemy = ai ? Cast<AEnemyCharacterBase>(ai->GetPawn()) : nullptr;
-	if (!enemy)
+	if(!enemy)
 	{
 		StopRush(_ownerComp);
 		FinishLatentTask(_ownerComp, EBTNodeResult::Failed);
 		return;
 	}
 	const auto* formation = enemy->FindComponentByClass<UMinionFormation>();
-	if (formation && !formation->HasTurn() && !enemy->IsActing())
+	if(formation && !formation->HasTurn() && !enemy->IsActing())
 	{
 		StopRush(_ownerComp);
 		FinishLatentTask(_ownerComp, EBTNodeResult::Succeeded);
@@ -548,27 +539,25 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 
 	//現在の時刻。
 	const double now = enemy->GetWorld()->GetTimeSeconds();
-	if (m_rushing)
+	if(m_rushing)
 	{
-		if (!enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget) || !enemy->GetCharacterMovement()->IsMovingOnGround() || now > m_deadline)
+		if(!enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget) || !enemy->GetCharacterMovement()->IsMovingOnGround() || now > m_deadline)
 		{
 			StopRush(_ownerComp);
-			if (m_fast && enemy->m_actionSerial == m_serial) { enemy->CancelAction(); }
+			if(m_fast && enemy->m_actionSerial == m_serial) { enemy->CancelAction(); }
 			FinishLatentTask(_ownerComp, EBTNodeResult::Failed);
 			return;
 		}
 
 		//相手までの距離。
 		const float distance = FVector::Dist2D(enemy->GetActorLocation(), enemy->m_combatTarget->GetActorLocation());
-		if (m_fast)
+		if(m_fast)
 		{
-			if (enemy->m_actionSerial != m_serial || !enemy->IsActing())
+			if(enemy->m_actionSerial != m_serial || !enemy->IsActing())
 			{
 				StopRush(_ownerComp);
-				if (enemy->m_actionSerial == m_serial && enemy->m_actionSuccess && !enemy->GetPendingComboId().IsNone() && enemy->CanDecide() && StartAttack(_ownerComp))
-				{
-					return;
-				}
+				if(enemy->m_actionSerial == m_serial && enemy->m_actionSuccess && !enemy->GetPendingComboId().IsNone() && enemy->CanDecide() && StartAttack(_ownerComp)) { return; }
+
 				FinishLatentTask(_ownerComp, enemy->m_actionSerial == m_serial && enemy->m_actionSuccess ? EBTNodeResult::Succeeded : EBTNodeResult::Failed);
 				return;
 			}
@@ -588,7 +577,7 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 			move->MaxWalkSpeed = speed;
 			move->Velocity = move->Velocity.GetClampedToMaxSize(speed);
 
-			if (distance <= stop + BossPeformActionTuning::stopMargin || now >= m_hitEnd)
+			if(distance <= stop + BossPeformActionTuning::stopMargin || now >= m_hitEnd)
 			{
 				ai->StopMovement();
 				enemy->GetCharacterMovement()->StopMovementImmediately();
@@ -599,22 +588,23 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 			}
 			return;
 		}
-		if (!enemy->CanDecide())
+		if(!enemy->CanDecide())
 		{
 			StopRush(_ownerComp);
 			FinishLatentTask(_ownerComp, EBTNodeResult::Failed);
 			return;
 		}
 		//間合いを作る途中で、近くの相手へまた突進するのを防ぐ。
-		if (m_retreating)
+		if(m_retreating)
 		{
 			const float reach = enemy->GetMeleeDistance() - BossPeformActionTuning::stopMargin;
-			if (distance < reach && ai->GetMoveStatus() == EPathFollowingStatus::Moving) { return; }
+			if(distance < reach && ai->GetMoveStatus() == EPathFollowingStatus::Moving) { return; }
+
 			StopRush(_ownerComp);
 			FinishLatentTask(_ownerComp, EBTNodeResult::Succeeded);
 			return;
 		}
-		if (distance <= m_rushMin && ai->LineOfSightTo(enemy->m_combatTarget) &&
+		if(distance <= m_rushMin && ai->LineOfSightTo(enemy->m_combatTarget) &&
 			StartAttack(_ownerComp))
 		{
 			StopRush(_ownerComp);
@@ -626,12 +616,9 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 		}
 		return;
 	}
-	if (enemy->m_actionSerial != m_serial || !enemy->IsActing())
+	if(enemy->m_actionSerial != m_serial || !enemy->IsActing())
 	{
-		if (enemy->m_actionSerial == m_serial && enemy->m_actionSuccess && !enemy->GetPendingComboId().IsNone() && enemy->CanDecide() && StartAttack(_ownerComp))
-		{
-			return;
-		}
+		if(enemy->m_actionSerial == m_serial && enemy->m_actionSuccess && !enemy->GetPendingComboId().IsNone() && enemy->CanDecide() && StartAttack(_ownerComp)) { return; }
 
 		FinishLatentTask(_ownerComp, enemy->m_actionSerial == m_serial && enemy->m_actionSuccess ? EBTNodeResult::Succeeded : EBTNodeResult::Failed);
 	}
@@ -652,13 +639,13 @@ EBTNodeResult::Type UBossPeformAction::AbortTask(UBehaviorTreeComponent& _ownerC
 
 	//処理の対象となる敵。
 	auto* enemy = ai ? Cast<AEnemyCharacterBase>(ai->GetPawn()) : nullptr;
-	if (enemy && enemy->m_actionSerial == m_serial)
+	if(enemy && enemy->m_actionSerial == m_serial)
 	{
 		//BTの枝が切り替わっても、抜刀中に予約した一撃は続ける。
 		const auto* data = enemy->m_definition.Get();
 		const auto* montage = enemy->GetCurrentMontage();
 		const bool drawing = data && montage && montage == data->m_drawLeft;
-		if (!drawing || !enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget))
+		if(!drawing || !enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget))
 		{
 			enemy->CancelAction();
 		}

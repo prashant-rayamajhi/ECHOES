@@ -14,16 +14,13 @@ public:
     //毎フレームの回復を有効にする。
     UBossPosture();
 
-    //受けた攻撃に合わせて体勢を減らす。
-    UFUNCTION(BlueprintCallable, Category = "Boss|Posture")
-    void Hit(float _damage);
-
     //ガード成功時の体勢を少し減らす。
     void BlockHit();
 
-    //通常ガード一回で減る体勢。
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture", meta = (ClampMin = "0"))
-    float m_blockCost = 1.f;
+public:
+    //受けた攻撃に合わせて体勢を減らす。
+    UFUNCTION(BlueprintCallable, Category = "Boss|Posture")
+    void Hit(float _damage);
 
     //フェーズ開始時に体勢を戻す。
     UFUNCTION(BlueprintCallable, Category = "Boss|Posture")
@@ -32,6 +29,11 @@ public:
     //バーに表示する残りの割合。
     UFUNCTION(BlueprintPure, Category = "Boss|Posture")
     float GetRatio() const;
+
+public:
+    //通常ガード一回で減る体勢。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture", meta = (ClampMin = "0"))
+    float m_blockCost = 1.f;
 
 protected:
 

@@ -22,14 +22,15 @@ namespace EnemyHistoryTuning
 void UEnemyPlayerHistory::OnWorldBeginPlay(UWorld& _world)
 {
 	Super::OnWorldBeginPlay(_world);
-	if (_world.GetNetMode() == NM_Client) { return; }
+	if(_world.GetNetMode() == NM_Client) { return; }
+
 	_world.GetTimerManager().SetTimer(m_timer, this, &UEnemyPlayerHistory::Sample, EnemyHistoryTuning::sampleTime, true);
 }
 
 //マップを離れる時に観察を止める。
 void UEnemyPlayerHistory::Deinitialize()
 {
-	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_timer); }
+	if(GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_timer); }
 	Super::Deinitialize();
 }
 
@@ -38,8 +39,8 @@ void UEnemyPlayerHistory::Sample()
 {
 	//分身ではなく、操作中の本体だけを見る。
 	auto* player = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!IsValid(player)) { return; }
-	if (m_player.Get() != player)
+	if(!IsValid(player)) { return; }
+	if(m_player.Get() != player)
 	{
 		m_player = player;
 		m_attacks = 0;
@@ -55,10 +56,10 @@ void UEnemyPlayerHistory::Sample()
 	auto* montage = combat && combat->IsPlayingAttackMontage() && anim ? anim->GetCurrentActiveMontage() : nullptr;
 	const float position = montage ? anim->Montage_GetPosition(montage) : -1.f;
 	const bool started = montage && (montage != m_playing.Get() || position + EnemyHistoryTuning::restartMargin < m_position);
-	if (started)
+	if(started)
 	{
 		const double now = GetWorld()->GetTimeSeconds();
-		if (m_attacks > 0)
+		if(m_attacks > 0)
 		{
 			const float repeat = montage == m_attack.Get() ? 1.f : 0.f;
 			const float gap = FMath::Clamp(float(now - m_lastAttack), 0.f, EnemyHistoryTuning::maxGap);

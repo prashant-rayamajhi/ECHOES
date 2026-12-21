@@ -11,7 +11,8 @@ void AFlyingMinion::BeginPlay()
 	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 
 	//動作の終了までは攻撃を選ばない。
-	if (!m_spawnMove) { return; }
+	if(!m_spawnMove) { return; }
+
 	const float length = PlayAnimMontage(m_spawnMove);
 	m_readyTime = GetWorld()->GetTimeSeconds() + length;
 	m_spawnUntil = m_readyTime;
@@ -21,10 +22,10 @@ void AFlyingMinion::BeginPlay()
 void AFlyingMinion::Tick(float _delta)
 {
 	Super::Tick(_delta);
-	if (!HasAuthority() || !IsCombatActive()) { return; }
+	if(!HasAuthority() || !IsCombatActive()) { return; }
 
 	//出現中だけ止め、射撃後の待ち時間も飛行を続ける。
-	if (GetWorld()->GetTimeSeconds() < m_spawnUntil)
+	if(GetWorld()->GetTimeSeconds() < m_spawnUntil)
 	{
 		GetCharacterMovement()->StopMovementImmediately();
 		return;
@@ -40,16 +41,16 @@ void AFlyingMinion::Tick(float _delta)
 	const FCollisionObjectQueryParams ground(ECC_WorldStatic);
 	FHitResult floor;
 	const bool hasFloor = GetWorld()->LineTraceSingleByObjectType(floor, here, below, ground, query);
-	if (!hasFloor) { GetCharacterMovement()->StopMovementImmediately(); return; }
+	if(!hasFloor) { GetCharacterMovement()->StopMovementImmediately(); return; }
 
 	//相手に近すぎると離れ、遠すぎると近づく。
 	FVector direction = FVector::ZeroVector;
-	if (IsValid(m_combatTarget))
+	if(IsValid(m_combatTarget))
 	{
 		const FVector offset = m_combatTarget->GetActorLocation() - here;
 		const FVector forward = offset.GetSafeNormal2D();
 		const float range = offset.Size2D();
-		if (range > m_shotRange + m_rangeMargin) { direction = forward; }
+		if(range > m_shotRange + m_rangeMargin) { direction = forward; }
 		else if (range < m_shotRange - m_rangeMargin) { direction = -forward; }
 
 		//近づく時も離れる時も、BPで決めた横移動を加える。
@@ -74,7 +75,7 @@ void AFlyingMinion::Tick(float _delta)
 	const FCollisionShape shape = FCollisionShape::MakeSphere(radius);
 	FHitResult wall;
 	const bool blocked = GetWorld()->SweepSingleByChannel(wall, here, ahead, FQuat::Identity, ECC_WorldStatic, shape, query);
-	if (blocked) { direction = FVector::VectorPlaneProject(direction, wall.Normal); }
+	if(blocked) { direction = FVector::VectorPlaneProject(direction, wall.Normal); }
 	AddMovementInput(direction.GetSafeNormal(), FMath::Min(direction.Size(), 1.f));
 }
 

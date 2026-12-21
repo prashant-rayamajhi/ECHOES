@@ -26,12 +26,15 @@ struct FBossIntroMaterial
 {
     GENERATED_BODY()
 
+    //登場演出で見た目を変える鎧。
     UPROPERTY(Transient)
     TWeakObjectPtr<USkeletalMeshComponent> m_mesh;
 
+    //演出後に戻す元の素材。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> m_original;
 
+    //鎧を少しずつ表示する素材。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> m_reveal;
 
@@ -57,19 +60,26 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
     void EndIntro();
 
+    //刀を表示するか切り替える。
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroSwordVisible(bool _visible);
+
+    //柄から切っ先まで刀を表示する。
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroSwordReveal(float _progress);
+
+    //鎧をどこまで表示するか決める。
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroArmorReveal(float _progress);
+
+public:
     //シーケンサーのキーで右手の刀を出す。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroSwordVisible, Category = "Boss|Intro")
     bool IntroSwordVisible = false;
 
-    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
-    void SetIntroSwordVisible(bool _visible);
-
     //柄から切っ先まで、刀ができた割合。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroSwordReveal, Category = "Boss|Intro")
     float IntroSwordReveal = 1.f;
-
-    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
-    void SetIntroSwordReveal(float _progress);
 
     //抜刀中に使う刀のマテリアル。
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
@@ -79,6 +89,7 @@ public:
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
     TObjectPtr<UNiagaraSystem> m_introBladeSmoke;
 
+    //刀が現れる位置に出す火の粉。
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
     TObjectPtr<UNiagaraSystem> m_introBladeEmbers;
 
@@ -93,11 +104,6 @@ public:
     //シーケンサーのキーに合わせて鎧の模様を出す。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroArmorReveal, Category = "Boss|Intro")
     float IntroArmorReveal = 1.f;
-
-    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
-    void SetIntroArmorReveal(float _progress);
-
-    bool IsInIntro() const { return m_intro; }
 
     //登場時に足元へ出すエフェクト。
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro")
@@ -114,18 +120,6 @@ public:
     //ボスが見え始めてから鎧が完成するまでの秒数。
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro", meta = (ClampMin = "0", Units = "s"))
     float m_introShadeTime = 0.f;
-
-    //包囲された時だけ、通常攻撃後の待ち時間を切り上げる。
-    bool RequestCrowdPush(FName _action);
-
-    //ボスの体力と二つの段階を管理する。
-    ABossEnemyCharacter();
-
-    //戦闘中に必殺技をため、間合いに入ったら使う。
-    void UpdateUltimate(float _delta);
-
-    //近くの攻めには盾、離れた敵には矢を検討する。
-    void TryTactic(AController* _controller);
 
     //ボスの矢の攻撃データ。
     UPROPERTY(EditDefaultsOnly, Category = "Boss|Tactics")
@@ -159,6 +153,22 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boss|Tactics")
     TObjectPtr<UStaticMeshComponent> m_tacticShield;
 
+public:
+    //登場演出の途中かを返す。
+    bool IsInIntro() const { return m_intro; }
+
+    //包囲された時だけ、通常攻撃後の待ち時間を切り上げる。
+    bool RequestCrowdPush(FName _action);
+
+    //ボスの体力と二つの段階を管理する。
+    ABossEnemyCharacter();
+
+    //戦闘中に必殺技をため、間合いに入ったら使う。
+    void UpdateUltimate(float _delta);
+
+    //近くの攻めには盾、離れた敵には矢を検討する。
+    void TryTactic(AController* _controller);
+
     //影の盾を構えている間だけ、盾に火花を出す。
     virtual const UStaticMeshComponent* GetGuardShield() const override;
 
@@ -183,41 +193,6 @@ public:
     UPROPERTY(Replicated, BlueprintReadOnly, Category = "Boss|Ultimate")
     float m_ultimateCharge = 0.f;
 
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& _props) const override;
-
-    //間合いを取り直しているか返す。
-    virtual bool IsRepositioning() const override;
-
-    //被弾した分を体勢ゲージにも伝える。
-    virtual float TakeDamage(float _damage, const FDamageEvent& _event, AController* _instigator, AActor* _causer) override;
-
-    //次の戦闘に向けて状態を初期化する。
-    virtual void ResetEncounter() override;
-
-    //受け流しなどを選ぶ確率を返す。
-    virtual float GetSpecialDefenseChance() const override;
-
-    //相手の攻撃や移動を観察する。
-    virtual void ObserveTarget(AActor* _target) override;
-
-public:
-    //フェーズに合わせた見た目をBPで切り替える。
-    UFUNCTION(BlueprintImplementableEvent, Category = "Boss|Look")
-    void PhaseLook(bool _evolved);
-
-    //ボス専用の設定を返す。
-    UFUNCTION(BlueprintPure, Category = "Boss")
-    UBossData* GetBossData() const;
-
-    //フェーズ切り替え開始をBPへ知らせる。
-    UFUNCTION(BlueprintImplementableEvent, Category = "Boss")
-    void PhaseTransitionStarted();
-
-    //敵を倒したことをBPへ知らせる。
-    UFUNCTION(BlueprintImplementableEvent, Category = "Boss")
-    void BossDefeated();
-
-public:
     //受けるHPダメージの倍率。影は別のBPで調整する。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Health", meta = (ClampMin = "0.1", ClampMax = "2"))
     float m_takenScale = 1.f;
@@ -233,13 +208,6 @@ public:
     //フェーズ2で二刀の始動技を選ぶ重み。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Combat", meta = (ClampMin = "1"))
     float m_dualWeight = 3.f;
-
-    //フェーズに合わせた攻撃の再生速度を返す。
-    virtual float GetAttackRate(const FEnemyActionData& _action) const override;
-    virtual bool HasStrongGuard() const override;
-
-    //強いガードで攻撃を防いだ時の処理。
-    virtual void OnStrongBlock() override;
 
     //分身に囲まれた時に間合いを作る部品。
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boss")
@@ -277,6 +245,51 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Boss", meta = (DisplayName = "OnLifeChanged"))
     FBossLifeEvent m_onLifeChanged;
 
+public:
+    //他の端末にも送る項目を登録する。
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& _props) const override;
+
+    //間合いを取り直しているか返す。
+    virtual bool IsRepositioning() const override;
+
+    //被弾した分を体勢ゲージにも伝える。
+    virtual float TakeDamage(float _damage, const FDamageEvent& _event, AController* _instigator, AActor* _causer) override;
+
+    //次の戦闘に向けて状態を初期化する。
+    virtual void ResetEncounter() override;
+
+    //受け流しなどを選ぶ確率を返す。
+    virtual float GetSpecialDefenseChance() const override;
+
+    //相手の攻撃や移動を観察する。
+    virtual void ObserveTarget(AActor* _target) override;
+
+    //フェーズに合わせた攻撃の再生速度を返す。
+    virtual float GetAttackRate(const FEnemyActionData& _action) const override;
+
+    //強いガードが使えるかを返す。
+    virtual bool HasStrongGuard() const override;
+
+    //強いガードで攻撃を防いだ時の処理。
+    virtual void OnStrongBlock() override;
+
+public:
+    //フェーズに合わせた見た目をBPで切り替える。
+    UFUNCTION(BlueprintImplementableEvent, Category = "Boss|Look")
+    void PhaseLook(bool _evolved);
+
+    //ボス専用の設定を返す。
+    UFUNCTION(BlueprintPure, Category = "Boss")
+    UBossData* GetBossData() const;
+
+    //フェーズ切り替え開始をBPへ知らせる。
+    UFUNCTION(BlueprintImplementableEvent, Category = "Boss")
+    void PhaseTransitionStarted();
+
+    //敵を倒したことをBPへ知らせる。
+    UFUNCTION(BlueprintImplementableEvent, Category = "Boss")
+    void BossDefeated();
+
 protected:
     //ゲーム開始時に必要な状態を準備する。
     virtual void BeginPlay() override;
@@ -311,15 +324,28 @@ private:
 
     //刀の生成が終わるまで預かる表示設定。
     TWeakObjectPtr<UStaticMeshComponent> m_introBlade;
+
+private:
+    //刀の見える範囲を変える素材。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> m_introBladeInstance;
+
+    //刀の各部分に戻す元の素材。
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInterface>> m_introBladeSlots;
+
+    //登場後に消す煙と火の粉。
     UPROPERTY(Transient)
     TArray<TObjectPtr<UNiagaraComponent>> m_introBladeFx;
+
+private:
+    //刀が現れ始める位置。
     FVector m_introBladeStart;
+
+    //刀が完成する位置。
     FVector m_introBladeEnd;
 
+private:
     //刀の材質とエフェクトを抜刀前の設定へ戻す。
     void EndIntroBlade();
 
@@ -335,28 +361,36 @@ private:
     //演出終了やスキップで元の鎧に戻す。
     void EndIntroShade();
 
+private:
     //鎧の出現を更新するタイマー。
     FTimerHandle m_introShadeTimer;
 
     //ボスが見え始めた時刻。
     double m_introFormStart = -1.;
 
+private:
+    //演出後に戻す鎧と素材の組み合わせ。
     UPROPERTY(Transient)
     TArray<FBossIntroMaterial> m_introMaterials;
 
+    //登場時の影の濃さを変える素材。
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> m_introShadeInstance;
 
+private:
     //分身の腕や足に移動だけが引っ掛かるのを防ぐ。
     void WatchClone(AActor* _actor);
 
+private:
     //消えた分身のメッシュを移動の除外リストから外す。
     UFUNCTION()
     void ForgetClone(AActor* _actor, EEndPlayReason::Type _reason);
 
+private:
     //新しく出た分身を受け取る登録。
     FDelegateHandle m_spawnHandle;
 
+private:
     //ボスのフェーズを切り替える。
     void SetLife(EBossPhase _newLife);
 

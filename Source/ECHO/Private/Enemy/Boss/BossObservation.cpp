@@ -1,4 +1,4 @@
-#include "Enemy/Boss/BossObservation.h"
+﻿#include "Enemy/Boss/BossObservation.h"
 #include "Enemy/Boss/BossData.h"
 #include "Enemy/AI/EnemyPlayerHistory.h"
 #include "Kismet/GameplayStatics.h"
@@ -8,25 +8,46 @@
 #include "GameFramework/Character.h"
 #include "Engine/World.h"
 
+namespace BossObservationLimits
+{
+	//連続攻撃を比べる最短秒数。
+	constexpr float minGap = .1f;
+
+	//相手の位置を先読みする秒数の上限。
+	constexpr float leadLimit = .8f;
+
+	//行動の評価を抽選に反映する割合。
+	constexpr float scoreWeight = .5f;
+}
+
+
 //動作を確かめるための幅や待ち時間。
 namespace BossObservationTuning
 {
 	//近距離として記録する範囲。
 	constexpr auto closeRange = 250;
+
 	//予測が外れても、ほかの技を完全には消さない。
 	constexpr float minWeight = .2f;
+
 	//同じ予測だけで攻撃が偏らない上限。
 	constexpr float maxWeight = 3.f;
+
 	//間合いから外れる技を控える強さ。
 	constexpr float missPenalty = .6f;
+
 	//状況に合う技を少し増やす値。
 	constexpr float smallBonus = .5f;
+
 	//移動したと判断する基準。
 	constexpr auto moveThreshold = 100;
+
 	//アニメーションが再開したと判断する余裕。
 	constexpr auto restartMargin = 0.02f;
+
 	//回避の癖を判断する最低回数。
 	constexpr auto minDodges = 3;
+
 	//攻撃後の隙を記録する時間。
 	constexpr auto historyDelay = 10.0;
 }
@@ -40,12 +61,9 @@ UBossObservation::UBossObservation()
 //相手の行動を記録する。
 void UBossObservation::Observe(AActor* _target, const UBossData* _data)
 {
-	if (!IsValid(_target) || _target != UGameplayStatics::GetPlayerPawn(this, 0) || !_data)
-	{
-		return;
-	}
+	if(!IsValid(_target) || _target != UGameplayStatics::GetPlayerPawn(this, 0) || !_data) { return; }
 
-	if (m_lastTarget.Get() != _target)
+	if(m_lastTarget.Get() != _target)
 	{
 		m_lastTarget = _target;
 		m_lastMontage.Reset();
@@ -90,15 +108,15 @@ void UBossObservation::Observe(AActor* _target, const UBossData* _data)
 	//処理を開始できたか。
 	const bool started = montage && (m_lastMontage.Get() != montage || position + BossObservationTuning::restartMargin < m_lastAnimPos);
 
-	if (started)
+	if(started)
 	{
 		//現在の時刻。
 		const double now = GetWorld()->GetTimeSeconds();
 		auto* combat = _target->FindComponentByClass<UCombatComponent>();
-		if (_data->m_attackMontages.Contains(montage) || (combat && combat->IsPlayingAttackMontage()))
+		if(_data->m_attackMontages.Contains(montage) || (combat && combat->IsPlayingAttackMontage()))
 		{
 			++m_pattern.m_attacks;
-			if (m_lastAttack >= 0.0)
+			if(m_lastAttack >= 0.0)
 			{
 				m_intervalSum += now - m_lastAttack;
 				++m_intervalCount;
@@ -106,10 +124,10 @@ void UBossObservation::Observe(AActor* _target, const UBossData* _data)
 
 			m_lastAttack = now;
 
-			if (now - m_lastBossEnd >= 0.0 && now - m_lastBossEnd < 1.0) { ++m_punishCount; }
+			if(now - m_lastBossEnd >= 0.0 && now - m_lastBossEnd < 1.0) { ++m_punishCount; }
 		}
 
-		if (_data->m_dodgeMontages.Contains(montage)) { ++m_pattern.m_dodges; }
+		if(_data->m_dodgeMontages.Contains(montage)) { ++m_pattern.m_dodges; }
 	}
 	m_lastMontage = montage;
 	m_lastAnimPos = position;
@@ -118,7 +136,8 @@ void UBossObservation::Observe(AActor* _target, const UBossData* _data)
 //見えていると確認した相手の動きを、予測用に残す。
 void UBossObservation::ReadMotion(AActor* _target)
 {
-	if (!IsValid(_target)) { return; }
+	if(!IsValid(_target)) { return; }
+
 	m_lastTarget = _target;
 
 	//BTが見えている時だけ渡した情報を使う。見えない相手の位置は読まない。
@@ -147,7 +166,7 @@ void UBossObservation::MarkBossActionEnded()
 //フェーズ1の観察結果を保存する。
 void UBossObservation::Freeze()
 {
-	if (m_bIsFrozen) { return; }
+	if(m_bIsFrozen) { return; }
 
 	m_frozenPattern = m_pattern;
 
@@ -170,28 +189,28 @@ float UBossObservation::AdaptWeight(uint8 _actionKind) const
 	const EEnemyAction kind = static_cast<EEnemyAction>(_actionKind);
 	const auto* history = GetWorld()->GetSubsystem<UEnemyPlayerHistory>();
 	float bonus = 0.f;
-	if (m_pattern.m_samples >= m_minimumSamples)
+	if(m_pattern.m_samples >= m_minimumSamples)
 	{
 		const float count = FMath::Max(1, m_pattern.m_samples);
-		if (kind == EEnemyAction::Heavy) { bonus += m_closeCount / count; }
-		if (kind == EEnemyAction::Chase) { bonus += m_retreatCount / count; }
-		if (kind == EEnemyAction::Counter && m_pattern.m_attacks > 0)
+		if(kind == EEnemyAction::Heavy) { bonus += m_closeCount / count; }
+		if(kind == EEnemyAction::Chase) { bonus += m_retreatCount / count; }
+		if(kind == EEnemyAction::Counter && m_pattern.m_attacks > 0)
 		{
 			bonus += float(m_punishCount) / m_pattern.m_attacks;
 		}
-		if (kind == EEnemyAction::Slash && m_pattern.m_dodges >= BossObservationTuning::minDodges)
+		if(kind == EEnemyAction::Slash && m_pattern.m_dodges >= BossObservationTuning::minDodges)
 		{
 			bonus += (m_leftCount + m_rightCount) / count;
 		}
 	}
 
 	//雑魚戦を飛ばした場合は、この戦闘中の記録から育てる。
-	if (m_useHistory && history && history->m_attacks >= m_minAttacks)
+	if(m_useHistory && history && history->m_attacks >= m_minAttacks)
 	{
-		if (kind == EEnemyAction::Counter) { bonus += history->m_repeatRate; }
-		if (kind == EEnemyAction::Heavy && history->m_attackGap > 0.f && history->m_attackGap < m_fastGap)
+		if(kind == EEnemyAction::Counter) { bonus += history->m_repeatRate; }
+		if(kind == EEnemyAction::Heavy && history->m_attackGap > 0.f && history->m_attackGap < m_fastGap)
 		{
-			bonus += 1.f - history->m_attackGap / FMath::Max(.1f, m_fastGap);
+			bonus += 1.f - history->m_attackGap / FMath::Max(BossObservationLimits::minGap, m_fastGap);
 		}
 	}
 	return 1.f + FMath::Clamp(bonus * m_adaptStrength, 0.f, m_maxBonus);
@@ -210,13 +229,11 @@ float UBossObservation::GetConfidence() const
 //今の移動が続いた場合の位置から、次の技を予測する。
 float UBossObservation::PredictWeight(const FEnemyActionData& _action) const
 {
-	if (!m_usePrediction || !m_lastTarget.IsValid() || GetWorld()->GetTimeSeconds() - m_seenTime > m_sightMemory)
-	{
-		return 0.f;
-	}
+	if(!m_usePrediction || !m_lastTarget.IsValid() || GetWorld()->GetTimeSeconds() - m_seenTime > m_sightMemory) { return 0.f; }
+
 	const FVector offset = m_seenPos - GetOwner()->GetActorLocation();
 	const FVector direction = offset.GetSafeNormal2D();
-	const FVector lead = (m_seenSpeed * FMath::Clamp(m_lookAhead, 0.f, .8f)).GetClampedToMaxSize(FMath::Max(0.f, m_maxLead));
+	const FVector lead = (m_seenSpeed * FMath::Clamp(m_lookAhead, 0.f, BossObservationLimits::leadLimit)).GetClampedToMaxSize(FMath::Max(0.f, m_maxLead));
 	const float distance = (offset + lead).Size2D();
 	const float away = FVector::DotProduct(m_seenSpeed, direction);
 	const float side = FMath::Abs(FVector::DotProduct(m_seenSpeed, FVector::CrossProduct(FVector::UpVector, direction)));
@@ -224,24 +241,24 @@ float UBossObservation::PredictWeight(const FEnemyActionData& _action) const
 	float score = inRange ? 0.f : -BossObservationTuning::missPenalty;
 
 	//遠ざかる相手には追跡、横へ動く相手には通常の斬撃を選びやすくする。
-	if (_action.m_kind == EEnemyAction::Chase && away > BossObservationTuning::moveThreshold)
+	if(_action.m_kind == EEnemyAction::Chase && away > BossObservationTuning::moveThreshold)
 	{
 		score += 1.f;
 	}
-	if (_action.m_kind == EEnemyAction::Slash && inRange && side > BossObservationTuning::moveThreshold)
+	if(_action.m_kind == EEnemyAction::Slash && inRange && side > BossObservationTuning::moveThreshold)
 	{
 		score += BossObservationTuning::smallBonus;
 	}
 
 	//こちらへ向けた攻撃や接近が見えた時は、長い強攻撃より反撃を選ぶ。
 	const bool threat = m_seenFacing && (m_seenAttack || away < -BossObservationTuning::moveThreshold);
-	if (threat && inRange)
+	if(threat && inRange)
 	{
-		if (_action.m_kind == EEnemyAction::Counter || _action.m_kind == EEnemyAction::Dodge)
+		if(_action.m_kind == EEnemyAction::Counter || _action.m_kind == EEnemyAction::Dodge)
 		{
 			score += 1.f;
 		}
-		if (_action.m_kind == EEnemyAction::Heavy)
+		if(_action.m_kind == EEnemyAction::Heavy)
 		{
 			score -= BossObservationTuning::smallBonus;
 		}
@@ -250,7 +267,7 @@ float UBossObservation::PredictWeight(const FEnemyActionData& _action) const
 	//近くで攻撃していない相手には、自分から通常攻撃や強攻撃を仕掛ける。
 	else if (inRange && !m_seenAttack && away <= BossObservationTuning::moveThreshold)
 	{
-		if (_action.m_kind == EEnemyAction::Slash || _action.m_kind == EEnemyAction::Heavy)
+		if(_action.m_kind == EEnemyAction::Slash || _action.m_kind == EEnemyAction::Heavy)
 		{
 			score += BossObservationTuning::smallBonus;
 		}
@@ -278,7 +295,7 @@ void UBossObservation::RecordMove(FName _move, bool _hit)
 //その技の戦績を、次に選ぶときの重みに変える。
 float UBossObservation::MoveWeight(FName _move) const
 {
-	return 1.f + .5f * m_moveScores.FindRef(_move);
+	return 1.f + BossObservationLimits::scoreWeight * m_moveScores.FindRef(_move);
 }
 
 //次の戦闘に向けて状態を初期化する。

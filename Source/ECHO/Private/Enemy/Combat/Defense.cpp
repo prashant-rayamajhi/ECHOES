@@ -1,4 +1,4 @@
-#include "Enemy/Combat/Defense.h"
+﻿#include "Enemy/Combat/Defense.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
 #include "Enemy/Combat/Combat.h"
 #include "Enemy/Boss/BossEnemyCharacter.h"
@@ -19,8 +19,10 @@ namespace DefenseTuning
 {
 	//一回転の角度。
 	constexpr auto fullTurn = 360.0f;
+
 	//判定時間の下限。
 	constexpr auto minWindow = 0.05f;
+
 	//姿勢を保つ時間の下限。
 	constexpr auto minHold = 0.1f;
 }
@@ -41,7 +43,8 @@ bool UDefense::PassesChance(float _roll, float _chance)
 bool UDefense::IsBusy() const
 {
 	const auto* minion = Cast<AMinionEnemyCharacter>(GetOwner());
-	if (minion && minion->IsShieldBusy()) { return true; }
+	if(minion && minion->IsShieldBusy()) { return true; }
+
 	return m_bGuardBroken || (GetWorld() && GetWorld()->GetTimeSeconds() < m_guardPose) || (GetWorld() && GetWorld()->GetTimeSeconds() < m_busyUntilTime);
 }
 
@@ -50,14 +53,11 @@ bool UDefense::IsFrontFacing(AActor* _attacker) const
 {
 	//処理の対象となる敵。
 	const AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->m_definition || !IsValid(_attacker) || _attacker == enemy)
-	{
-		return false;
-	}
+	if(!enemy || !enemy->m_definition || !IsValid(_attacker) || _attacker == enemy) { return false; }
 
 	//移動や判定に使う方向。
 	const FVector direction = (_attacker->GetActorLocation() - GetOwner()->GetActorLocation()).GetSafeNormal2D();
-	if (direction.IsNearlyZero()) { return false; }
+	if(direction.IsNearlyZero()) { return false; }
 
 	//防御できる角度の半分。
 	const float halfAngle = FMath::Clamp(enemy->m_definition->m_defenseFrontAngle, 0.0f, DefenseTuning::fullTurn) * .5f;
@@ -68,16 +68,14 @@ bool UDefense::IsFrontFacing(AActor* _attacker) const
 bool UDefense::IsThreat_Implementation(AActor* _target) const
 {
 	const auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->m_definition || !IsValid(_target)) { return false; }
+	if(!enemy || !enemy->m_definition || !IsValid(_target)) { return false; }
 
 	//相手から敵へ向かう方向。
 	const FVector offset = enemy->GetActorLocation() - _target->GetActorLocation();
-	if (offset.Size2D() > enemy->m_definition->m_guardRange || FMath::Abs(offset.Z) > m_threatHeight)
-	{
-		return false;
-	}
+	if(offset.Size2D() > enemy->m_definition->m_guardRange || FMath::Abs(offset.Z) > m_threatHeight) { return false; }
+
 	const float facing = FVector::DotProduct(_target->GetActorForwardVector().GetSafeNormal2D(), offset.GetSafeNormal2D());
-	if (facing < FMath::Cos(FMath::DegreesToRadians(m_threatAngle))) { return false; }
+	if(facing < FMath::Cos(FMath::DegreesToRadians(m_threatAngle))) { return false; }
 
 	const auto* ai = Cast<AAIController>(enemy->GetController());
 	return !ai || ai->LineOfSightTo(_target);
@@ -88,16 +86,14 @@ bool UDefense::ShouldStartGuard() const
 {
 	//盾役の構えは、相手の連撃に合わせて盾役自身が管理する。
 	const auto* minion = Cast<AMinionEnemyCharacter>(GetOwner());
-	if (minion && minion->UsesShieldStance()) { return false; }
+	if(minion && minion->UsesShieldStance()) { return false; }
 
 	//ガード後には、攻撃や退避を選ぶ時間を作る。
-	if (GetWorld() && GetWorld()->GetTimeSeconds() < m_guardReady) { return false; }
+	if(GetWorld() && GetWorld()->GetTimeSeconds() < m_guardReady) { return false; }
+
 	//処理の対象となる敵。
 	const AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->m_definition || !enemy->m_definition->m_useGuard || IsBusy() || enemy->IsActing() || enemy->GetCharacterMovement()->IsFalling() || !IsFrontFacing(enemy->m_combatTarget))
-	{
-		return false;
-	}
+	if(!enemy || !enemy->m_definition || !enemy->m_definition->m_useGuard || IsBusy() || enemy->IsActing() || enemy->GetCharacterMovement()->IsFalling() || !IsFrontFacing(enemy->m_combatTarget)) { return false; }
 
 	return IsTargetAttacking(enemy->m_combatTarget) && IsThreat(enemy->m_combatTarget);
 }
@@ -105,11 +101,8 @@ bool UDefense::ShouldStartGuard() const
 //相手が攻撃中か調べる。
 bool UDefense::IsTargetAttacking_Implementation(AActor* _target) const
 {
-	if (!IsValid(_target)) { return false; }
-	if (const UCombatComponent* combat = _target->FindComponentByClass<UCombatComponent>())
-	{
-		return combat->IsAttacking() && combat->IsPlayingAttackMontage();
-	}
+	if(!IsValid(_target)) { return false; }
+	if(const UCombatComponent* combat = _target->FindComponentByClass<UCombatComponent>()) { return combat->IsAttacking() && combat->IsPlayingAttackMontage(); }
 
 	//処理の対象となる敵。
 	const AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
@@ -119,10 +112,11 @@ bool UDefense::IsTargetAttacking_Implementation(AActor* _target) const
 
 	//アニメーションを再生する部品。
 	const UAnimInstance* anim = character && character->GetMesh() ? character->GetMesh()->GetAnimInstance() : nullptr;
-	if (!enemy || !enemy->m_definition || !anim) { return false; }
+	if(!enemy || !enemy->m_definition || !anim) { return false; }
+
 	for (const auto& montage : enemy->m_definition->m_guardAttacks)
 	{
-		if (montage && anim->Montage_IsPlaying(montage)) { return true; }
+		if(montage && anim->Montage_IsPlaying(montage)) { return true; }
 	}
 	return false;
 }
@@ -132,7 +126,7 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 {
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->HasAuthority() || !enemy->m_definition || _unblockable || !enemy->IsCombatActive() || m_bGuardBroken || GetWorld()->GetTimeSeconds() < m_busyUntilTime ||
+	if(!enemy || !enemy->HasAuthority() || !enemy->m_definition || _unblockable || !enemy->IsCombatActive() || m_bGuardBroken || GetWorld()->GetTimeSeconds() < m_busyUntilTime ||
 		enemy->GetCharacterMovement()->IsFalling() || !IsFrontFacing(_attacker))
 	{
 		return EDefenseResult::None;
@@ -143,19 +137,17 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 
 	//盾を振り直さず、構えたまま一撃ずつ受け止める。
 	auto* minion = Cast<AMinionEnemyCharacter>(enemy);
-	if (minion && minion->UsesShieldStance())
+	if(minion && minion->UsesShieldStance())
 	{
-		if (!minion->IsShieldRaised()) { return EDefenseResult::None; }
+		if(!minion->IsShieldRaised()) { return EDefenseResult::None; }
+
 		minion->KeepShield();
 		return EDefenseResult::Guard;
 	}
 
 	//影の盾を構えている間は受け止め、進行中の反撃モーションを切らない。
 	const auto* boss = Cast<ABossEnemyCharacter>(enemy);
-	if (boss && boss->m_tacticShield->IsVisible() && enemy->m_combat->m_bGuarding)
-	{
-		return EDefenseResult::Guard;
-	}
+	if(boss && boss->m_tacticShield->IsVisible() && enemy->m_combat->m_bGuarding) { return EDefenseResult::Guard; }
 
 	//通常ガードで防げる状態か。
 	const double time = GetWorld()->GetTimeSeconds();
@@ -182,7 +174,7 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 	const float totalWeight = deflectWeight + parryWeight;
 
 	//使える状態と間隔を確認してから、特殊防御を抽選する。
-	if (data->m_useSpecialDefense && !_heavyAttack && canReact && now >= m_nextAttemptTime && totalWeight > 0.0f)
+	if(data->m_useSpecialDefense && !_heavyAttack && canReact && now >= m_nextAttemptTime && totalWeight > 0.0f)
 	{
 
 		//連続で抽選し続けないよう、次の時刻を決める。
@@ -193,7 +185,7 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 
 		//抽選に使う確率。
 		const float chance = enemy->GetSpecialDefenseChance();
-		if (PassesChance(FMath::FRand(), chance))
+		if(PassesChance(FMath::FRand(), chance))
 		{
 			++m_successes;
 
@@ -205,12 +197,12 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 
 			//持っている刀の数に合う防御の構えを選ぶ。
 			UAnimMontage* move = deflect ? data->m_deflectMontage.Get() : data->m_parryMontage.Get();
-			if (enemy->m_combat->HasTwoSwords())
+			if(enemy->m_combat->HasTwoSwords())
 			{
 
 				//二刀用が設定されていれば、その構えに替える。
 				UAnimMontage* dualMove = deflect ? data->m_dualDeflect.Get() : data->m_dualParry.Get();
-				if (dualMove) { move = dualMove; }
+				if(dualMove) { move = dualMove; }
 			}
 
 			//防御の動きと、その後の待ち時間を渡す。
@@ -224,18 +216,19 @@ EDefenseResult UDefense::ResolveHit(AActor* _attacker, bool _unblockable, bool _
 		}
 	}
 
-	if (guard && canReact)
+	if(guard && canReact)
 	{
 		//処理の結果。
 		const EDefenseResult result = EDefenseResult::Guard;
-		if (result == EDefenseResult::Guard)
+		if(result == EDefenseResult::Guard)
 		{
 			RememberHit(_attacker);
 
 			//受付時間を過ぎたら、今の受け止め動作だけを最後まで守る。
-			if (!inWindow) { return result; }
+			if(!inWindow) { return result; }
+
 			enemy->CancelAction();
-			if (auto* ai = Cast<AAIController>(enemy->GetController())) ai->StopMovement();
+			if(auto* ai = Cast<AAIController>(enemy->GetController())) ai->StopMovement();
 			enemy->GetCharacterMovement()->StopMovementImmediately();
 			auto* hit = enemy->m_combat->HasTwoSwords() && data->m_dualGuardHit ? data->m_dualGuardHit.Get() : data->m_guardHit.Get();
 
@@ -273,7 +266,7 @@ void UDefense::ClearHeavyChain()
 	m_lastHeavyTime = -1;
 	m_heavyAttacker.Reset();
 
-	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_heavyTimer); }
+	if(GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_heavyTimer); }
 }
 
 //強攻撃の連続命中によるガード崩れを調べる。
@@ -285,13 +278,13 @@ bool UDefense::RecordHeavyHit(AActor* _attacker, bool _heavyAttack)
 	//BPから設定した敵のデータ。
 	const UEnemyData* data = enemy ? enemy->m_definition : nullptr;
 
-	if (!data || !enemy->HasAuthority() || !enemy->IsCombatActive() || m_bGuardBroken || !IsValid(_attacker))
+	if(!data || !enemy->HasAuthority() || !enemy->IsCombatActive() || m_bGuardBroken || !IsValid(_attacker))
 	{
 		ClearHeavyChain();
 		return false;
 	}
 
-	if (!data->m_useGuardBreak || !_heavyAttack)
+	if(!data->m_useGuardBreak || !_heavyAttack)
 	{
 		ClearHeavyChain();
 		return false;
@@ -302,7 +295,7 @@ bool UDefense::RecordHeavyHit(AActor* _attacker, bool _heavyAttack)
 
 	//現在の時刻。
 	const double now = GetWorld()->GetTimeSeconds();
-	if (m_heavyAttacker.Get() != _attacker || m_lastHeavyTime < 0.0 ||
+	if(m_heavyAttacker.Get() != _attacker || m_lastHeavyTime < 0.0 ||
 		now - m_lastHeavyTime > timeout)
 	{
 		m_guardedHeavyHits = 0;
@@ -311,7 +304,7 @@ bool UDefense::RecordHeavyHit(AActor* _attacker, bool _heavyAttack)
 	m_lastHeavyTime = now;
 	++m_guardedHeavyHits;
 
-	if (m_guardedHeavyHits >= FMath::Max(1, data->m_heavyHitsCount))
+	if(m_guardedHeavyHits >= FMath::Max(1, data->m_heavyHitsCount))
 	{
 		ClearHeavyChain();
 		StartGuardBreak();
@@ -325,9 +318,10 @@ bool UDefense::RecordHeavyHit(AActor* _attacker, bool _heavyAttack)
 //プレイヤー本人の盾への命中だけを、攻撃の強さに関係なく数える。
 bool UDefense::RecordShieldHit(AActor* _attacker, bool _blocked)
 {
-	if (!IsValid(_attacker) || _attacker != UGameplayStatics::GetPlayerPawn(this, 0)) { return false; }
-	if (!_blocked) { return RecordHeavyHit(_attacker, false); }
-	if (m_lastShieldHitFrame == GFrameCounter) { return false; }
+	if(!IsValid(_attacker) || _attacker != UGameplayStatics::GetPlayerPawn(this, 0)) { return false; }
+	if(!_blocked) { return RecordHeavyHit(_attacker, false); }
+	if(m_lastShieldHitFrame == GFrameCounter) { return false; }
+
 	m_lastShieldHitFrame = GFrameCounter;
 	return RecordHeavyHit(_attacker, true);
 }
@@ -336,7 +330,8 @@ bool UDefense::RecordShieldHit(AActor* _attacker, bool _blocked)
 void UDefense::StartGuardBreak()
 {
 	const auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->m_definition) { return; }
+	if(!enemy || !enemy->m_definition) { return; }
+
 	BreakFor(enemy->m_definition->m_guardBreakTime);
 }
 
@@ -347,7 +342,7 @@ void UDefense::BreakFor(float _seconds)
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
 
 	//動作を続ける時間。
-	if (!enemy || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->m_definition ||
+	if(!enemy || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->m_definition ||
 		m_bGuardBroken)
 	{
 		return;
@@ -357,7 +352,7 @@ void UDefense::BreakFor(float _seconds)
 
 	//ボスは無防備時間が終わる頃に立ち直る。
 	float rate = 1.f;
-	if (m_matchBreakAnimation && m_breakMove.IsValid() && m_breakMove->RateScale > UE_SMALL_NUMBER)
+	if(m_matchBreakAnimation && m_breakMove.IsValid() && m_breakMove->RateScale > UE_SMALL_NUMBER)
 	{
 		rate = m_breakMove->GetPlayLength() / (duration * m_breakMove->RateScale);
 	}
@@ -374,18 +369,20 @@ void UDefense::BreakFor(float _seconds)
 float UDefense::GetBreakProgress() const
 {
 	const auto* world = GetWorld();
-	if (!m_bGuardBroken || !world) { return 0.f; }
+	if(!m_bGuardBroken || !world) { return 0.f; }
 
 	const auto& timers = world->GetTimerManager();
 	const float duration = timers.GetTimerRate(m_breakTimer);
-	if (duration <= 0.f) { return 0.f; }
+	if(duration <= 0.f) { return 0.f; }
+
 	return FMath::Clamp(timers.GetTimerElapsed(m_breakTimer) / duration, 0.f, 1.f);
 }
 
 //体勢が半分になった時の短いひるみを再生する。
 void UDefense::Flinch(UAnimMontage* _montage, float _seconds)
 {
-	if (m_bGuardBroken || !_montage) { return; }
+	if(m_bGuardBroken || !_montage) { return; }
+
 	BeginReaction(_montage, _seconds);
 }
 
@@ -396,9 +393,9 @@ void UDefense::EndGuardBreak()
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
 	m_bGuardBroken = false;
 	m_busyUntilTime = 0.0;
-	if (!enemy || !enemy->IsCombatActive()) { return; }
+	if(!enemy || !enemy->IsCombatActive()) { return; }
 
-	if (m_breakMove.IsValid()) { enemy->StopAnimMontage(m_breakMove.Get()); }
+	if(m_breakMove.IsValid()) { enemy->StopAnimMontage(m_breakMove.Get()); }
 
 	//BPで決めた移動に戻し、飛行敵を地上歩行にしない。
 	enemy->GetCharacterMovement()->SetDefaultMovementMode();
@@ -409,10 +406,10 @@ void UDefense::BeginReaction(UAnimMontage* _montage, float _minduration, float _
 {
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy) { return; }
+	if(!enemy) { return; }
 
 	enemy->CancelAction();
-	if (AAIController* aiController = Cast<AAIController>(enemy->GetController()))
+	if(AAIController* aiController = Cast<AAIController>(enemy->GetController()))
 	{
 		aiController->StopMovement();
 	}
@@ -428,9 +425,9 @@ void UDefense::BeginReaction(UAnimMontage* _montage, float _minduration, float _
 void UDefense::PublishResult(AActor* _attacker, EDefenseResult _result)
 {
 	m_lastResult = _result;
-	if (_result == EDefenseResult::None) { return; }
+	if(_result == EDefenseResult::None) { return; }
 
-	if (IsValid(_attacker) &&
+	if(IsValid(_attacker) &&
 		_attacker->GetClass()->ImplementsInterface(UEBDefenseFeedback::StaticClass()))
 	{
 		IEBDefenseFeedback::Execute_AttackDefended(_attacker, GetOwner(), _result);
@@ -443,12 +440,9 @@ void UDefense::ReactToDefendedAttack(EDefenseResult _result)
 {
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->IsCombatActive() || !enemy->HasAuthority() || !enemy->m_definition || !enemy->IsActing())
-	{
-		return;
-	}
+	if(!enemy || !enemy->IsCombatActive() || !enemy->HasAuthority() || !enemy->m_definition || !enemy->IsActing()) { return; }
 
-	if (_result == EDefenseResult::Deflect || _result == EDefenseResult::Parry)
+	if(_result == EDefenseResult::Deflect || _result == EDefenseResult::Parry)
 	{
 		//弾かれた時と受け流された時で、ひるむ時間を変える。
 		const auto* data = enemy->m_definition.Get();
@@ -461,18 +455,18 @@ void UDefense::ReactToDefendedAttack(EDefenseResult _result)
 //ガードと反撃の状態を初期化する。
 void UDefense::ResetDefense()
 {
-	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_breakTimer); }
+	if(GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_breakTimer); }
 
 	ClearHeavyChain();
 
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (enemy && m_breakMove.IsValid() && m_bGuardBroken)
+	if(enemy && m_breakMove.IsValid() && m_bGuardBroken)
 	{
 		enemy->StopAnimMontage(m_breakMove.Get());
 	}
 
-	if (m_bGuardBroken && enemy && enemy->IsCombatActive())
+	if(m_bGuardBroken && enemy && enemy->IsCombatActive())
 	{
 		//飛行敵も、BPの移動設定で再開する。
 		enemy->GetCharacterMovement()->SetDefaultMovementMode();
@@ -506,11 +500,11 @@ void UDefense::RememberHit(AActor* _attacker)
 {
 	//処理の対象となる敵。
 	auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->m_definition || !IsValid(_attacker)) { return; }
+	if(!enemy || !enemy->m_definition || !IsValid(_attacker)) { return; }
 
 	//使用する行動の設定。
 	const auto* action = enemy->GetActiveAction();
-	if (action && action->m_kind != EEnemyAction::Guard) m_guardPending = true;
+	if(action && action->m_kind != EEnemyAction::Guard) m_guardPending = true;
 	m_guardTarget = _attacker;
 	m_guardUntil = GetWorld()->GetTimeSeconds() + enemy->m_definition->m_guardMemory;
 }
@@ -519,22 +513,23 @@ void UDefense::RememberHit(AActor* _attacker)
 FName UDefense::GetCounterAction() const
 {
 	const auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !GetWorld() || !enemy->m_definition) { return NAME_None; }
-	if (!enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget)) { return NAME_None; }
-	if (m_counterUntil <= GetWorld()->GetTimeSeconds()) { return NAME_None; }
+	if(!enemy || !GetWorld() || !enemy->m_definition) { return NAME_None; }
+	if(!enemy->IsCombatActive() || !IsValid(enemy->m_combatTarget)) { return NAME_None; }
+	if(m_counterUntil <= GetWorld()->GetTimeSeconds()) { return NAME_None; }
 
 	//二刀では相手がいる側の反撃を優先する。
 	const auto* data = enemy->m_definition.Get();
-	if (enemy->m_combat->HasTwoSwords())
+	if(enemy->m_combat->HasTwoSwords())
 	{
 		const FVector toward = enemy->m_combatTarget->GetActorLocation() - enemy->GetActorLocation();
 		const bool right = FVector::DotProduct(enemy->GetActorRightVector(), toward) >= 0.f;
 		const FName side = right ? data->m_counterRight : data->m_counterLeft;
-		if (enemy->GetReadyAction(side)) { return side; }
+		if(enemy->GetReadyAction(side)) { return side; }
 	}
 
 	//相手が離れた時や再使用待ちの時は無理に反撃しない。
-	if (enemy->GetReadyAction(data->m_counter)) { return data->m_counter; }
+	if(enemy->GetReadyAction(data->m_counter)) { return data->m_counter; }
+
 	return NAME_None;
 }
 
@@ -542,20 +537,21 @@ FName UDefense::GetCounterAction() const
 void UDefense::ClearCounter()
 {
 	m_counterUntil = 0.;
-	if (GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_counterTimer); }
+	if(GetWorld()) { GetWorld()->GetTimerManager().ClearTimer(m_counterTimer); }
 }
 
 //反応が終わったら、一度だけ反撃を開始する。
 void UDefense::TryCounter()
 {
-	if (!GetWorld()) { return; }
-	if (GetWorld()->GetTimeSeconds() >= m_counterUntil) { ClearCounter(); return; }
+	if(!GetWorld()) { return; }
+	if(GetWorld()->GetTimeSeconds() >= m_counterUntil) { ClearCounter(); return; }
 
 	//通常の行動と同じ条件で反撃を開始する。
 	auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
-	if (!enemy || !enemy->CanDecide()) { return; }
+	if(!enemy || !enemy->CanDecide()) { return; }
+
 	const FName counter = GetCounterAction();
-	if (!counter.IsNone() && enemy->RequestAction(counter)) { ClearCounter(); }
+	if(!counter.IsNone() && enemy->RequestAction(counter)) { ClearCounter(); }
 }
 
 //攻撃後のガード予約が残っているか調べる。
@@ -569,14 +565,14 @@ bool UDefense::HasGuardRequest() const
 //攻撃を終えた後に防御へつなぐ。
 void UDefense::AttackFinished()
 {
-	if (m_guardPending && m_guardTarget.IsValid()) RememberHit(m_guardTarget.Get());
+	if(m_guardPending && m_guardTarget.IsValid()) RememberHit(m_guardTarget.Get());
 }
 
 //ガードの予約を使い、終了と再使用の時刻を決める。
 void UDefense::ConsumeGuardRequest()
 {
 	m_guardPending = false;
-	if (!GetWorld()) { return; }
+	if(!GetWorld()) { return; }
 
 	const double now = GetWorld()->GetTimeSeconds();
 	m_guardEnd = now + m_guardLimit;

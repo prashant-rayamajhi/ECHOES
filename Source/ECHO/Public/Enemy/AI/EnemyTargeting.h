@@ -143,6 +143,7 @@ private:
 	//プレイヤーが近接の間合いにいるか調べる。
 	bool IsInRetaliationRange(const AActor& _player) const;
 
+private:
 	//挑発した相手。消滅を妨げない参照で持つ。
 	TWeakObjectPtr<AActor> m_taunter;
 

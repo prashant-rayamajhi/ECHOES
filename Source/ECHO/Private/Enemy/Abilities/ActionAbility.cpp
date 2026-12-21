@@ -31,14 +31,14 @@ void UActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle _handle, c
 
 	//使用する行動の設定。
 	const FEnemyActionData* actionData = enemy ? enemy->GetActiveAction() : nullptr;
-	if (!actionData || !actionData->m_montage || !CommitAbility(_handle, _actorInfo, _activationInfo))
+	if(!actionData || !actionData->m_montage || !CommitAbility(_handle, _actorInfo, _activationInfo))
 	{
 		EndAbility(_handle, _actorInfo, _activationInfo, true, true);
 		return;
 	}
 
 	GetWorld()->GetTimerManager().SetTimer(m_timerHandle, this, &UActionAbility::Interrupted, enemy->GetActionTimeout(*actionData), false);
-	if (auto* change = actionData->ChangesSwordStance() ? enemy->m_combat->GetBladeChange(actionData->m_dualBlade) : nullptr)
+	if(auto* change = actionData->ChangesSwordStance() ? enemy->m_combat->GetBladeChange(actionData->m_dualBlade) : nullptr)
 	{
 		const float playRate = 1.f;
 
@@ -58,12 +58,12 @@ void UActionAbility::StartSwing()
 {
 	auto* enemy = Cast<AEnemyCharacterBase>(GetAvatarActorFromActorInfo());
 	const auto* actionData = enemy ? enemy->GetActiveAction() : nullptr;
-	if (!actionData || !enemy->IsCombatActive())
+	if(!actionData || !enemy->IsCombatActive())
 	{
 		Interrupted();
 		return;
 	}
-	if (actionData->ChangesSwordStance())
+	if(actionData->ChangesSwordStance())
 	{
 		enemy->m_combat->UpdateLeftBlade(actionData->m_dualBlade);
 	}
@@ -84,13 +84,14 @@ void UActionAbility::Completed()
 //通知を受けて攻撃を終了する。
 void UActionAbility::FinishFromNotify(float _blend)
 {
-	if (!IsActive() || m_finished) { return; }
+	if(!IsActive() || m_finished) { return; }
+
 	m_finished = true;
-	if (auto* asc = GetAbilitySystemComponentFromActorInfo())
+	if(auto* asc = GetAbilitySystemComponentFromActorInfo())
 	{
 		asc->CurrentMontageStop(FMath::Max(ActionAbilityTuning::checkDelay, _blend));
 	}
-	if (IsActive()) Completed();
+	if(IsActive()) Completed();
 }
 
 //再生中断を受けて攻撃を終了する。
@@ -102,10 +103,11 @@ void UActionAbility::Interrupted()
 //攻撃の能力を終えて後片付けする。
 void UActionAbility::EndAbility(const FGameplayAbilitySpecHandle _handle, const FGameplayAbilityActorInfo* _actorInfo, const FGameplayAbilityActivationInfo _activationInfo, bool _replicateEndAbility, bool _wasCancelled)
 {
-	if (!IsActive()) { return; }
+	if(!IsActive()) { return; }
+
 	GetWorld()->GetTimerManager().ClearTimer(m_timerHandle);
 
-	if (AEnemyCharacterBase* enemy = _actorInfo ? Cast<AEnemyCharacterBase>(_actorInfo->AvatarActor) : nullptr)
+	if(AEnemyCharacterBase* enemy = _actorInfo ? Cast<AEnemyCharacterBase>(_actorInfo->AvatarActor) : nullptr)
 	{
 		enemy->FinishAction(_wasCancelled);
 	}

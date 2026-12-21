@@ -11,13 +11,13 @@ void UBossSwordAura::NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequenceBas
 {
 	auto* owner = _mesh ? _mesh->GetOwner() : nullptr;
 	auto* combat = owner ? owner->FindComponentByClass<UCombat>() : nullptr;
-	if (!combat) { return; }
+	if(!combat) { return; }
 
 	//生成が始まるフレームで、手にある刀を表示する。
-	if (m_formBlade)
+	if(m_formBlade)
 	{
 		auto* approach = owner->FindComponentByClass<UBossApproach>();
-		if (approach) { approach->ShowSword(); }
+		if(approach) { approach->ShowSword(); }
 	}
 	//登場シーンの再生速度を含めて、生成に使える秒数を求める。
 	const float rate = _anim ? FMath::Abs(_anim->RateScale) : 1.f;
@@ -25,12 +25,12 @@ void UBossSwordAura::NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequenceBas
 	combat->BeginBladeAura(m_material, m_mist, m_scale, formTime);
 
 	//エクスカリバーだけ、命中通知から光の長さを決める。
-	if (_anim && !m_formBlade)
+	if(_anim && !m_formBlade)
 	{
 		for (const auto& event : _anim->Notifies)
 		{
 			const auto* hit = Cast<UBossExcaliburHit>(event.Notify);
-			if (!hit) { continue; }
+			if(!hit) { continue; }
 			combat->SetAuraRange(hit->GetBladeRange());
 			break;
 		}
@@ -44,7 +44,7 @@ void UBossSwordAura::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase
 {
 	auto* owner = _mesh ? _mesh->GetOwner() : nullptr;
 	auto* combat = owner ? owner->FindComponentByClass<UCombat>() : nullptr;
-	if (!combat) { return; }
+	if(!combat) { return; }
 
 	const float time = UAnimNotifyLibrary::GetCurrentAnimationNotifyStateTime(_event);
 	const float charge = FMath::SmoothStep(0.f, FMath::Max(m_chargeTime, UE_SMALL_NUMBER), time);
@@ -53,7 +53,7 @@ void UBossSwordAura::NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase
 	combat->SetBladeGlow(width, glow, charge);
 
 	//シーケンサーで通知が続いている間だけ刀身を伸ばす。
-	if (m_formBlade) { combat->UpdateBladeForm(); }
+	if(m_formBlade) { combat->UpdateBladeForm(); }
 }
 
 //中断した場合もオーラを消す。
@@ -61,5 +61,5 @@ void UBossSwordAura::NotifyEnd(USkeletalMeshComponent* _mesh, UAnimSequenceBase*
 {
 	auto* owner = _mesh ? _mesh->GetOwner() : nullptr;
 	auto* combat = owner ? owner->FindComponentByClass<UCombat>() : nullptr;
-	if (combat) { combat->EndBladeAura(); }
+	if(combat) { combat->EndBladeAura(); }
 }

@@ -18,6 +18,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Sword")
 	bool m_draw = true;
 
+public:
 	//本体のメッシュだけに合図する。
 	virtual void Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _anim, const FAnimNotifyEventReference& _ref) override;
 };

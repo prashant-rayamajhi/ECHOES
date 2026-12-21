@@ -18,6 +18,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
     void FinishDraw();
 
+
+    //抜刀を通知して刀を表示する。
+    UFUNCTION(BlueprintCallable, Category = "Approach|Draw")
+    void ShowSword();
+
+public:
     //近づいた相手への抜刀と、追いかける速さを管理する。
     UBossApproach();
 
@@ -29,12 +35,6 @@ public:
 
     //抜刀を終えているか返す。
     bool HasDrawn() const { return m_drawn && !m_drawing; }
-
-public:
-
-    //抜刀を通知して刀を表示する。
-    UFUNCTION(BlueprintCallable, Category = "Approach|Draw")
-    void ShowSword();
 
 protected:
 

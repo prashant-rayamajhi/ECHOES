@@ -19,9 +19,6 @@ public:
     //影の周りに煙を出す部品を用意する。
     ABossShadow();
 
-    //AIが操作を始めた後も、弾を通す相手を区別する。
-    TWeakObjectPtr<ABossEnemyCharacter> m_summoner;
-
     //生成直後に相手と活動時間を決める。
     void Setup(AActor* _target, float _life);
 
@@ -48,6 +45,10 @@ public:
 
     //出現と消滅の見た目を更新する。
     virtual void Tick(float _delta) override;
+
+public:
+    //AIが操作を始めた後も、弾を通す相手を区別する。
+    TWeakObjectPtr<ABossEnemyCharacter> m_summoner;
 
 public:
 
@@ -149,9 +150,11 @@ private:
     //遠くに相手がいるのに動けていない時間。
     float m_stallTime = 0.f;
 
+private:
     //移動が止まった影を片付ける。
     void CheckStall(const AActor& _target, float _delta);
 
+private:
     //本体から渡された追撃を出せる期限。
     double m_strikeEnd = 0.;
     FName m_strikeId;
@@ -159,10 +162,12 @@ private:
     //次にプレイヤーの分身を探す時刻。
     double m_nextSearch = 0.;
 
+private:
     //分身を探し直す間隔。影BPで調整する。
     UPROPERTY(EditDefaultsOnly, Category = "Shadow|Combat", meta = (ClampMin = "0.05", Units = "s"))
     float m_searchDelay = .2f;
 
+private:
     //活動中のプレイヤーの分身を探す。
     AActor* FindClone() const;
 
@@ -172,9 +177,11 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMeshComponent>> m_fadeMeshes;
 
+private:
     //最後に表示した濃さ。同じ値なら更新を省く。
     float m_lastFade = -1.f;
 
+private:
     //影の濃さを更新する。
     void SetFade(float _amount);
 

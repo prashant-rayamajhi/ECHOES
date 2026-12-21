@@ -18,7 +18,7 @@ AEnemyAfterimage::AEnemyAfterimage()
 //元の敵の姿勢と位置を写す。
 void AEnemyAfterimage::Capture(USkeletalMeshComponent* _source)
 {
-	if (!_source || !_source->GetSkeletalMeshAsset() || !m_material)
+	if(!_source || !_source->GetSkeletalMeshAsset() || !m_material)
 	{
 		Destroy();
 		return;
@@ -26,8 +26,8 @@ void AEnemyAfterimage::Capture(USkeletalMeshComponent* _source)
 
 	//鎧が別のメッシュの骨を使っている時は、その骨の姿勢を写す。
 	auto* bones = Cast<USkeletalMeshComponent>(_source->LeaderPoseComponent.Get());
-	if (!bones) { bones = _source; }
-	if (!bones->GetSkeletalMeshAsset() || bones->GetBoneSpaceTransformsView().Num() != bones->GetNumBones())
+	if(!bones) { bones = _source; }
+	if(!bones->GetSkeletalMeshAsset() || bones->GetBoneSpaceTransformsView().Num() != bones->GetNumBones())
 	{
 		Destroy();
 		return;
@@ -51,7 +51,7 @@ void AEnemyAfterimage::Tick(float _delta)
 {
 	Super::Tick(_delta);
 	m_age += _delta;
-	if (!m_fade) { return; }
+	if(!m_fade) { return; }
 
 	const float hold = FMath::Clamp(m_hold, 0.f, FMath::Max(0.f, m_life - .05f));
 	const float fade = 1.f - FMath::Clamp((m_age - hold) / FMath::Max(.05f, m_life - hold), 0.f, 1.f);

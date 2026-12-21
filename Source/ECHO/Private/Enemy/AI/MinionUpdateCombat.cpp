@@ -26,8 +26,10 @@ namespace MinionUpdateCombatTuning
 {
 	//状態を更新する間隔。
 	constexpr auto updateDelay = 0.2f;
+
 	//距離の判定に持たせる余裕。
 	constexpr auto rangeMargin = 20.f;
+
 	//相手がいない時に使う距離。
 	constexpr auto noTargetRange = 99999.0f;
 }
@@ -54,27 +56,27 @@ void UMinionUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _n
 
 	//BTが判断に使う値の保存先。
 	UBlackboardComponent* blackboard = _ownerComp.GetBlackboardComponent();
-	if (!enemy || !blackboard) { return; }
+	if(!enemy || !blackboard) { return; }
 
 	//狙っている相手。
 	AActor* target = enemy->m_targeting->SelectMinionTarget();
 
-	if (target != enemy->m_combatTarget)
+	if(target != enemy->m_combatTarget)
 	{
 
-		if (auto* group = enemy->FindComponentByClass<UMinionFormation>())
+		if(auto* group = enemy->FindComponentByClass<UMinionFormation>())
 		{
 			group->ReleaseTurn();
 		}
 	}
 
-	if (!IsValid(target) && enemy->IsActing()) { enemy->CancelAction(); }
+	if(!IsValid(target) && enemy->IsActing()) { enemy->CancelAction(); }
 
 	//盾役は移動先より戦闘相手へ盾を向ける。
 	const auto* minion = Cast<AMinionEnemyCharacter>(enemy);
-	if (minion && minion->m_role == EMinionRole::Shield)
+	if(minion && minion->m_role == EMinionRole::Shield)
 	{
-		if (IsValid(target)) { aiController->SetFocus(target); }
+		if(IsValid(target)) { aiController->SetFocus(target); }
 		else if (aiController->GetFocusActor() == enemy->m_combatTarget)
 		{
 			aiController->ClearFocus(EAIFocusPriority::Gameplay);
@@ -107,5 +109,5 @@ void UMinionUpdateCombat::TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _n
 	const bool shouldMove = canWalk && hasTarget && distance > approachRange;
 	blackboard->SetValueAsBool(TEXT("CanMove"), shouldMove);
 
-	if (alive && target && aiController->LineOfSightTo(target)) { enemy->ObserveTarget(target); }
+	if(alive && target && aiController->LineOfSightTo(target)) { enemy->ObserveTarget(target); }
 }

@@ -29,9 +29,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Aura", meta = (ClampMin = "0"))
 	float m_scale = .1f;
 
-	//構えで表示する。
-	virtual void NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequenceBase*, float, const FAnimNotifyEventReference&) override;
-
 	//構え始めから光が最大になるまでのモンタージュ上の秒数。
 	UPROPERTY(EditAnywhere, Category = "Aura", meta = (ClampMin = "0.01"))
 	float m_chargeTime = .155f;
@@ -43,6 +40,10 @@ public:
 	//構え始めと振り抜き時の明るさ。
 	UPROPERTY(EditAnywhere, Category = "Aura")
 	FVector2D m_glow = FVector2D(.65f, 4.8f);
+
+public:
+	//構えで表示する。
+	virtual void NotifyBegin(USkeletalMeshComponent* _mesh, UAnimSequenceBase*, float, const FAnimNotifyEventReference&) override;
 
 	//剣を振る直前まで、実際の再生位置に合わせて光を育てる。
 	virtual void NotifyTick(USkeletalMeshComponent* _mesh, UAnimSequenceBase*, float, const FAnimNotifyEventReference& _event) override;

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -28,36 +28,13 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shadow|Debug")
     FName m_blinkState;
 
-    //一定間隔で分身を確認する。
-    UBossShadowSummon();
-
-    //戦闘をやり直す時に影と履歴を片付ける。
-    void Reset();
-
-    //持ち替えや入れ替えの動作が終わるまで別の技を待つ。
-    bool IsChanging() const;
-
-    //交代する二人は、影が立ち上がるまでその場で待つ。
-    bool IsWaitingForSwap(const AActor* _who) const;
-
-    //本体のコンボの切れ目を記録する。
-    void PlanAfterAttack();
-
-    //相手が走って離れる時に、安全なら瞬間移動で追う。
-    bool TryChaseBlink(ABossEnemyCharacter& _boss, AActor& _target);
-
-    //交代できる位置にいる影だけ、次の一撃を少し待つ。
-    bool CanCover(const ABossShadow& _partner) const;
-
-    //次の技を選ぶ時に、影に続く追撃を先に試す。
-    bool TryEcho(ABossEnemyCharacter& _boss, double _now);
-
-    //影との短い時間差を保つ間だけ、別の攻撃を待つ。
-    bool IsWaitingForEcho() const;
-
     //入れ替えに使う短い足運び。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Swap")
     TObjectPtr<UAnimMontage> m_swapMove;
+
+    //足が床に着く秒数から再生する。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Swap", meta = (ClampMin = "0"))
+    float m_swapStart = 0.f;
 
     //フェーズ2で、近づく時と危険な時の短い瞬間移動を使う。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink")
@@ -123,10 +100,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Swap")
     FName m_relayAction;
 
-    //近くにいるプレイヤーの分身の数。
-    int32 GetCloneCount() const { return m_cloneCount; }
-
-public:
     //フェーズ1でも連携を使うか。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Join")
     bool m_phaseOneJoin = true;
@@ -223,7 +196,6 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shadow")
     TWeakObjectPtr<ABossShadow> m_secondShadow;
 
-public:
 
     //影の後に本体も使える技。攻撃データと同じ名前を入れる。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Echo")
@@ -241,6 +213,37 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Echo", meta = (ClampMin = "1"))
     float m_echoCooldown = 6.f;
 
+public:
+    //一定間隔で分身を確認する。
+    UBossShadowSummon();
+
+    //戦闘をやり直す時に影と履歴を片付ける。
+    void Reset();
+
+    //持ち替えや入れ替えの動作が終わるまで別の技を待つ。
+    bool IsChanging() const;
+
+    //交代する二人は、影が立ち上がるまでその場で待つ。
+    bool IsWaitingForSwap(const AActor* _who) const;
+
+    //本体のコンボの切れ目を記録する。
+    void PlanAfterAttack();
+
+    //相手が走って離れる時に、安全なら瞬間移動で追う。
+    bool TryChaseBlink(ABossEnemyCharacter& _boss, AActor& _target);
+
+    //交代できる位置にいる影だけ、次の一撃を少し待つ。
+    bool CanCover(const ABossShadow& _partner) const;
+
+    //次の技を選ぶ時に、影に続く追撃を先に試す。
+    bool TryEcho(ABossEnemyCharacter& _boss, double _now);
+
+    //影との短い時間差を保つ間だけ、別の攻撃を待つ。
+    bool IsWaitingForEcho() const;
+
+    //近くにいるプレイヤーの分身の数。
+    int32 GetCloneCount() const { return m_cloneCount; }
+
 protected:
 
     //分身とボスの状態に合わせて影を管理する。
@@ -251,11 +254,14 @@ protected:
 
 private:
 
+    //位置が変わった直後の構えを再生する。
+    void PlayArrival(ABossEnemyCharacter& _boss);
+
     //歩ける床と体が入る空間を同じ条件で調べる。
     bool FindLanding(const ACharacter& _body, const FVector& _near, float _width, const AActor* _other, FVector& _spot) const;
 
-    //本体の周りで通常召喚できる場所を探す。
-    bool FindSpawnFloor(const ABossEnemyCharacter& _boss, const ABossShadow& _shade, FVector& _spot) const;
+    //攻める時は側面、退く時は安全な後方から影を呼ぶ。
+    ABossShadow* SpawnShade(ABossEnemyCharacter& _boss, AActor& _target, bool _escape, bool _retreat, bool _join);
 
     //交代後に影が戻れる場所を探す。
     bool FindReturn(ABossEnemyCharacter& _boss, ABossShadow& _shadow, const FVector& _arrival, FVector& _spot) const;
@@ -263,6 +269,16 @@ private:
     //現在出ている影をフェードアウトする。
     void FadeShadows();
 
+    //壁、相手の攻撃、コンボの順に交代できるか調べる。
+    bool TryStep(ABossEnemyCharacter& _boss, double _now);
+
+    //床と移動方向を調べて、短い接近か退避を行う。
+    bool TryBlink(ABossEnemyCharacter& _boss, AActor& _target, bool _retreat, double _now);
+
+    //離れた場所に、安全に交代できる影を呼ぶ。
+    bool SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _target, bool _panic, bool _stuck, double _now);
+
+private:
     //追撃のきっかけにした影。
     TWeakObjectPtr<ABossShadow> m_echoShadow;
 
@@ -286,15 +302,6 @@ private:
 
     //同じ攻撃で何度も連携を抽選しないための番号。
     int32 m_lastJoin = INDEX_NONE;
-
-    //壁、相手の攻撃、コンボの順に交代できるか調べる。
-    bool TryStep(ABossEnemyCharacter& _boss, double _now);
-
-    //床と移動方向を調べて、短い接近か退避を行う。
-    bool TryBlink(ABossEnemyCharacter& _boss, AActor& _target, bool _retreat, double _now);
-
-    //離れた場所に、安全に交代できる影を呼ぶ。
-    bool SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _target, bool _panic, bool _stuck, double _now);
 
     //影が姿を現すまで、危機から離れる目的を覚えておく。
     bool m_rescuePanic = false;

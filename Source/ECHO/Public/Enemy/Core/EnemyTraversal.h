@@ -65,8 +65,9 @@ protected:
 
 private:
     //一方向の着地点と、そこまでの軌道を確かめる。
-    bool TryDirection(class AEnemyCharacterBase& enemy, AActor& target, const FVector& direction, float distance, bool& needsJump);
+    bool TryDirection(class AEnemyCharacterBase& _enemy, AActor& _target, const FVector& _direction, float _distance, bool& _needsJump);
 
+private:
     //段差を越える移動中か。
     bool m_running = false;
 

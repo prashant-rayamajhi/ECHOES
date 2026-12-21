@@ -40,6 +40,7 @@ public:
     //敵に共通する体力、攻撃、移動を管理する。
     AEnemyCharacterBase();
 
+public:
     //死亡後に体と装備を消す素材。
     UPROPERTY(EditDefaultsOnly, Category = "Enemy|Death")
     TObjectPtr<UMaterialInterface> m_deathMaterial;
@@ -48,6 +49,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Death")
     TObjectPtr<class UEnemyDeathFade> m_deathFade;
 
+public:
     //地面に着いた時だけ着地音を鳴らす。
     virtual void Landed(const FHitResult& _hit) override;
 
@@ -157,9 +159,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Enemy | Combo")
     FName GetPendingComboId() const { return m_nextActionId; }
 
+public:
     //届かなくなった次の一手を取り消し、追跡を再開する。
     void CheckComboRange();
 
+public:
     //今のコンボの段数を返す。
     UFUNCTION(BlueprintPure, Category = "Enemy | Combo")
     int32 GetComboStep() const { return m_comboSteps; }
@@ -368,9 +372,11 @@ protected:
     //指定した方向に体が通れて、足元に床があるか調べる。
     bool HasEvadePath(const FEnemyActionData& _action, FVector _dir) const;
 
+protected:
     //退避中に進む方向。
     FVector m_evadeDir = FVector::ZeroVector;
 
+protected:
     //ボスが退避の向きを選べるようにする。
     UPROPERTY(EditDefaultsOnly, Category = "Enemy|Movement")
     bool m_findRetreatAngle = false;
@@ -379,6 +385,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Enemy|Movement", meta = (DisplayName = "Retreat Angles (Degrees)"))
     TArray<float> m_retreatAngles = {-45.f, 45.f, -67.5f, 67.5f};
 
+protected:
     //攻撃を使う条件がそろっているか調べる。
     bool CanUseAction(int32 _actionIndex, float _distance = -1.0f) const;
 
@@ -431,6 +438,7 @@ protected:
     //体力変更の通知を解除するための記録。
     FDelegateHandle m_healthHandle;
 
+protected:
     //撃破をステージイベントに知らせる敵か。
     UPROPERTY(VisibleAnywhere, Category = "Event")
     bool m_IsEventEnemy = false;
@@ -439,6 +447,7 @@ private:
     //素材の移動を剣の間合いまでに抑える。
     FTransform AimAttackMove(const FTransform& _move, UCharacterMovementComponent* _movement, float _delta);
 
+private:
     //攻撃の移動を相手へ合わせているか。
     bool m_aimMove = false;
 

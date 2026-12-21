@@ -20,20 +20,14 @@ void UBossComboRoute::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 
 	//対象のモンタージュ。
 	UAnimMontage* montage = Cast<UAnimMontage>(_anim);
-	if (!enemy || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->IsActing() || !montage)
-	{
-		return;
-	}
+	if(!enemy || !enemy->HasAuthority() || !enemy->IsCombatActive() || !enemy->IsActing() || !montage) { return; }
 
 	//能力とタグを管理する部品。
 	UAbilitySystemComponent* asc = enemy->GetAbilitySystemComponent();
 
 	//使用する行動の設定。
 	const FEnemyActionData* action = enemy->GetActiveAction();
-	if (!asc || !action || action->m_montage != montage || asc->GetCurrentMontage() != montage || asc->GetCurrentMontageSectionName() != m_from)
-	{
-		return;
-	}
+	if(!asc || !action || action->m_montage != montage || asc->GetCurrentMontage() != montage || asc->GetCurrentMontageSectionName() != m_from) { return; }
 
 	//今のコンボの区間。
 	const int32 from = montage->GetSectionIndex(m_from);
@@ -43,10 +37,7 @@ void UBossComboRoute::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase* _
 
 	//攻撃をやめる時の区間。
 	const int32 recover = montage->GetSectionIndex(m_recover);
-	if (from == INDEX_NONE || next == INDEX_NONE || recover == INDEX_NONE || next <= recover || recover != from + 1)
-	{
-		return;
-	}
+	if(from == INDEX_NONE || next == INDEX_NONE || recover == INDEX_NONE || next <= recover || recover != from + 1) { return; }
 
 	//狙っている相手。
 	AActor* target = enemy->m_combatTarget;

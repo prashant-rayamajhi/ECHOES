@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -46,10 +46,12 @@ public:
     //抽選の値が設定した確率に入るか調べる。
     static bool PassesChance(float _roll, float _chance);
 
+public:
     //指定した秒数だけガードを崩す。
     UFUNCTION(BlueprintCallable, Category = "Enemy|GuardBreak")
     void BreakFor(float _seconds);
 
+public:
     //ガード崩れが終わるまでの進み具合を返す。
     float GetBreakProgress() const;
 
@@ -88,6 +90,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|GuardBreak")
     bool m_matchBreakAnimation = false;
 
+public:
     //相手がこちらを向き、攻撃が届く位置にいるか。
     UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category = "Enemy|Defense")
     bool IsThreat(AActor* _target) const;
@@ -134,9 +137,11 @@ public:
     UPROPERTY(BlueprintReadOnly, Category = "Enemy | GuardBreak", meta = (DisplayName = "GuardedHeavyHits"))
     int32 m_guardedHeavyHits = 0;
 
+public:
     //再生中のガード崩れを記録する。
     TWeakObjectPtr<UAnimMontage> m_breakMove;
 
+public:
     //ガードが崩れているか。
     UPROPERTY(BlueprintReadOnly, Category = "Enemy | GuardBreak", meta = (DisplayName = "GuardBroken"))
     bool m_bGuardBroken = false;
@@ -156,22 +161,6 @@ private:
     //次のガードを始められる時刻。
     double m_guardReady = 0.;
 
-    //予約した反撃を開始できるか調べる。
-    void TryCounter();
-
-    //連続して受けた強攻撃の記録を消す。
-    void ClearHeavyChain();
-
-    //ガードを崩して無防備な時間を開始する。
-    void StartGuardBreak();
-
-    //ガード崩れを終えて行動できる状態へ戻す。
-    void EndGuardBreak();
-
-    //防御後の反応アニメーションを開始する。
-    void BeginReaction(UAnimMontage* _montage, float _minduration, float _rate = 1.f);
-
-private:
 
     //攻撃終了後のガードを予約しているか。
     bool m_guardPending = false;
@@ -208,4 +197,20 @@ private:
 
     //連続強攻撃の記録を消すタイマー。
     FTimerHandle m_heavyTimer;
+
+private:
+    //予約した反撃を開始できるか調べる。
+    void TryCounter();
+
+    //連続して受けた強攻撃の記録を消す。
+    void ClearHeavyChain();
+
+    //ガードを崩して無防備な時間を開始する。
+    void StartGuardBreak();
+
+    //ガード崩れを終えて行動できる状態へ戻す。
+    void EndGuardBreak();
+
+    //防御後の反応アニメーションを開始する。
+    void BeginReaction(UAnimMontage* _montage, float _minduration, float _rate = 1.f);
 };

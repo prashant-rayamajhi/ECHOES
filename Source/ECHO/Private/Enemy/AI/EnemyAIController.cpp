@@ -10,6 +10,25 @@
 
 #include "Enemy/EnemyChara.h"
 
+namespace EnemyAIControllerLimits
+{
+	//相手を見つける距離。
+	constexpr float sightRange = 2000.f;
+
+	//見つけた相手を見失う距離。
+	constexpr float seenRange = 2500.f;
+
+	//正面から左右に見える角度。
+	constexpr float viewAngle = 90.f;
+
+	//最後に見た相手を覚えておく秒数。
+	constexpr float memoryTime = 5.f;
+
+	//音に気づく距離。
+	constexpr float soundRange = 2000.f;
+}
+
+
 //コンストラクタ
 AEnemyAIController::AEnemyAIController() : m_pAIPerceptionComp(nullptr), m_pSightConfig(nullptr), m_pHearingConfig(nullptr)
 {
@@ -17,14 +36,14 @@ AEnemyAIController::AEnemyAIController() : m_pAIPerceptionComp(nullptr), m_pSigh
 
 	//視覚
 	m_pSightConfig = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("SightConfig"));
-	m_pSightConfig->SightRadius = 2000.f;
-	m_pSightConfig->LoseSightRadius = 2500.f;
-	m_pSightConfig->PeripheralVisionAngleDegrees = 90.f;
-	m_pSightConfig->SetMaxAge(5.f);
+	m_pSightConfig->SightRadius = EnemyAIControllerLimits::sightRange;
+	m_pSightConfig->LoseSightRadius = EnemyAIControllerLimits::seenRange;
+	m_pSightConfig->PeripheralVisionAngleDegrees = EnemyAIControllerLimits::viewAngle;
+	m_pSightConfig->SetMaxAge(EnemyAIControllerLimits::memoryTime);
 
 	//聴覚
 	m_pHearingConfig = CreateDefaultSubobject<UAISenseConfig_Hearing>(TEXT("HearingConfig"));
-	m_pHearingConfig->HearingRange = 2000.f;
+	m_pHearingConfig->HearingRange = EnemyAIControllerLimits::soundRange;
 	m_pHearingConfig->DetectionByAffiliation.bDetectEnemies = true;
 	m_pHearingConfig->DetectionByAffiliation.bDetectFriendlies = true;
 	m_pHearingConfig->DetectionByAffiliation.bDetectNeutrals = true;
@@ -45,7 +64,7 @@ void AEnemyAIController::BeginPlay()
 	Super::BeginPlay();
 
 	//知覚コンポーネントの取得とイベントのバインド
-	if (m_pAIPerceptionComp)
+	if(m_pAIPerceptionComp)
 	{
 		m_pAIPerceptionComp->OnTargetPerceptionUpdated.AddDynamic(this, &AEnemyAIController::OnTargetPerceptionUpdated);
 	}
@@ -62,10 +81,10 @@ void AEnemyAIController::OnPossess(APawn* _inPawn)
 	AEnemyChara* enemyChara = Cast<AEnemyChara>(_inPawn);
 
 	//キャラクタがEnemyCharaでない場合は警告を出して終了
-	if (!enemyChara) { return; }
+	if(!enemyChara) { return; }
 
 	//ビヘイビアツリーがある場合は実行
-	if (enemyChara->GetBehaviorTree())
+	if(enemyChara->GetBehaviorTree())
 	{
 		RunBehaviorTree(enemyChara->GetBehaviorTree());
 
@@ -77,13 +96,13 @@ void AEnemyAIController::OnPossess(APawn* _inPawn)
 void AEnemyAIController::OnTargetPerceptionUpdated(AActor* _actor, FAIStimulus _stimulus)
 {
 	//ターゲットがnullの場合は何もしない
-	if (!_actor) { return; }
+	if(!_actor) { return; }
 
 	//ターゲットがプレイヤーでない場合は何もしない
-	if (!_actor->ActorHasTag(TEXT("Player"))) { return; }
+	if(!_actor->ActorHasTag(TEXT("Player"))) { return; }
 
 	//ターゲットが知覚された場合はターゲットをブラックボードに設定、知覚されなくなった場合はターゲットをクリア
-	if (_stimulus.WasSuccessfullySensed()) { SetTargetActor(_actor); }
+	if(_stimulus.WasSuccessfullySensed()) { SetTargetActor(_actor); }
 	else
 	{
 		ClearTarget();
@@ -93,14 +112,16 @@ void AEnemyAIController::OnTargetPerceptionUpdated(AActor* _actor, FAIStimulus _
 //ターゲットをブラックボードに設定する関数
 void AEnemyAIController::SetTargetActor(AActor* _actor)
 {
-	if (!m_pBlackboardComp) { return; }
+	if(!m_pBlackboardComp) { return; }
+
 	GetBlackboardComponent()->SetValueAsObject(TEXT("TargetActor"), _actor);
 }
 
 //ターゲットをブラックボードからクリアする関数
 void AEnemyAIController::ClearTarget()
 {
-	if (!m_pBlackboardComp) { return; }
+	if(!m_pBlackboardComp) { return; }
+
 	GetBlackboardComponent()->ClearValue(TEXT("TargetActor"));
 	StopMovement();
 }

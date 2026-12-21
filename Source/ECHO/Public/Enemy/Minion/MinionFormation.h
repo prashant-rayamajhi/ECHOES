@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "MinionFormation.generated.h"
@@ -177,7 +177,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "50"))
     float m_orbitSpeed = 180.f;
 
-public:
 
     //攻撃後に距離を取り直す速度。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "50"))

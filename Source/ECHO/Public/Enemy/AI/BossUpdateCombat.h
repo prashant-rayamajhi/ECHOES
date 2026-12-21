@@ -18,6 +18,7 @@ protected:
 	//BTが判断に使う敵と相手の状態を更新する。
 	virtual void TickNode(UBehaviorTreeComponent& _ownerComp, uint8* _nodeMemory, float _delta) override;
 
+protected:
 	//見失った地点の周囲を探す広さ。
 	UPROPERTY(EditAnywhere, Category = "Boss|Search", meta = (ClampMin = "100"))
 	float m_searchRadius = 650.f;

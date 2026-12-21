@@ -28,6 +28,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Crowd")
     void Release();
 
+public:
     //戦闘のやり直しで待ち時間を戻す。
     void Reset();
 

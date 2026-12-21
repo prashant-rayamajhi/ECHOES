@@ -35,9 +35,9 @@ namespace
 			const FVector direction = forward.RotateAngleAxis(angle, FVector::UpVector);
 			const FVector ahead = direction * radius;
 			FHitResult floor;
-			if (!world->LineTraceSingleByChannel(floor, feet + ahead + step, feet + ahead - step, ECC_Pawn, query)) { continue; }
-			if (!move->IsWalkable(floor) || Cast<APawn>(floor.GetActor())) { continue; }
-			if (world->SweepTestByChannel(center + step, center + step + ahead, FQuat::Identity, ECC_Pawn, shape, query)) { continue; }
+			if(!world->LineTraceSingleByChannel(floor, feet + ahead + step, feet + ahead - step, ECC_Pawn, query)) { continue; }
+			if(!move->IsWalkable(floor) || Cast<APawn>(floor.GetActor())) { continue; }
+			if(world->SweepTestByChannel(center + step, center + step + ahead, FQuat::Identity, ECC_Pawn, shape, query)) { continue; }
 			_boss.AddMovementInput(direction);
 			return;
 		}
@@ -71,10 +71,11 @@ void UBossApproach::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& _props
 //抜刀の状態に合わせて刀の表示を切り替える。
 void UBossApproach::UpdateSword()
 {
-	if (!GetOwner() || m_swordTag.IsNone()) { return; }
+	if(!GetOwner() || m_swordTag.IsNone()) { return; }
+
 	for (auto* part : GetOwner()->GetComponentsByTag(UPrimitiveComponent::StaticClass(), m_swordTag))
 	{
-		if (auto* mesh = Cast<UPrimitiveComponent>(part))
+		if(auto* mesh = Cast<UPrimitiveComponent>(part))
 		{
 			mesh->SetVisibility(m_swordOut, true);
 		}
@@ -84,9 +85,11 @@ void UBossApproach::UpdateSword()
 //抜刀を通知して刀を表示する。
 void UBossApproach::ShowSword()
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority()) { return; }
+	if(!GetOwner() || !GetOwner()->HasAuthority()) { return; }
+
 	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (boss && boss->IsInIntro()) { return; }
+	if(boss && boss->IsInIntro()) { return; }
+
 	m_swordOut = true;
 	UpdateSword();
 }
@@ -117,11 +120,11 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 
 	//対象のボス。
 	auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (!boss || !boss->HasAuthority()) { return; }
+	if(!boss || !boss->HasAuthority()) { return; }
 
 	//アニメーションを再生する部品。
 	auto* anim = boss->GetMesh()->GetAnimInstance();
-	if (!boss->IsCombatActive())
+	if(!boss->IsCombatActive())
 	{
 		m_drawing = false;
 		m_runTime = 0.f;
@@ -136,9 +139,9 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 
 	//移動を管理する部品。
 	auto* move = boss->GetCharacterMovement();
-	if (!IsValid(target) || !ai)
+	if(!IsValid(target) || !ai)
 	{
-		if (m_drawing && (!anim || !anim->Montage_IsPlaying(m_drawClip)))
+		if(m_drawing && (!anim || !anim->Montage_IsPlaying(m_drawClip)))
 		{
 			m_drawing = false;
 			ShowSword();
@@ -148,16 +151,16 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 	}
 
 	//抜刀が終わるまでは、抜刀に合った速さで近づく。
-	if (m_drawing)
+	if(m_drawing)
 	{
 		m_drawing = anim && anim->Montage_IsPlaying(m_drawClip);
 
 		//抜刀が終わるまでは、抜刀に合った速さで近づく。
-		if (m_drawing)
+		if(m_drawing)
 		{
 			move->MaxWalkSpeed = m_drawSpeed;
 			m_pathTime -= _delta;
-			if (m_pathTime <= 0.f && m_drawSpeed > 0.f)
+			if(m_pathTime <= 0.f && m_drawSpeed > 0.f)
 			{
 				ai->MoveToActor(target, boss->GetMeleeDistance(), false);
 				m_pathTime = m_pathDelay;
@@ -175,7 +178,7 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 	const bool free = !boss->IsActing() && !boss->m_defense->IsBusy() && !boss->m_traversal->IsTraversing();
 
 	//相手の距離と動きから、その場・歩き・走りの抜刀を選ぶ。
-	if (!m_drawn && anim && free && distance <= m_drawRange && ai->LineOfSightTo(target))
+	if(!m_drawn && anim && free && distance <= m_drawRange && ai->LineOfSightTo(target))
 	{
 
 		//歩き抜刀を選ぶか。
@@ -184,8 +187,8 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 		//その場で抜刀するか。
 		const bool inPlace = distance <= boss->GetMeleeDistance();
 		m_drawClip = inPlace ? m_draw : walking ? m_walkDraw : m_runDraw;
-		if (!m_drawClip) { m_drawClip = m_draw; }
-		if (!m_drawClip)
+		if(!m_drawClip) { m_drawClip = m_draw; }
+		if(!m_drawClip)
 		{
 			m_drawn = true;
 			ShowSword();
@@ -195,14 +198,14 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 		boss->SetActorRotation((target->GetActorLocation() - boss->GetActorLocation()).GetSafeNormal2D().Rotation());
 		m_drawn = true;
 		m_drawing = boss->PlayAnimMontage(m_drawClip, m_drawRate) > 0.f;
-		if (!m_drawing)
+		if(!m_drawing)
 		{
 			ShowSword();
 			return;
 		}
 		m_drawSpeed = inPlace ? 0.f : walking ? m_walkDrawSpeed : m_runDrawSpeed;
 		move->MaxWalkSpeed = m_drawSpeed;
-		if (inPlace)
+		if(inPlace)
 		{
 			ai->StopMovement();
 			move->StopMovementImmediately();
@@ -216,18 +219,18 @@ void UBossApproach::TickComponent(float _delta, ELevelTick _type, FActorComponen
 		return;
 	}
 
-	//||別の行動中は全力走りまでの時間を数え直す。
-	if (!free || boss->m_spacing->IsSpacing() || !move->IsMovingOnGround())
+	//別の行動中は全力走りまでの時間を数え直す。
+	if(!free || boss->m_spacing->IsSpacing() || !move->IsMovingOnGround())
 	{
 		m_runTime = 0.f;
 		return;
 	}
 
-	//追跡経路がなくても、見えている相手には安全な床を伝って近づく。
-	const bool outsideReach = distance > boss->GetMeleeDistance() + move->MaxStepHeight;
-	if (outsideReach && !boss->m_stationary && ai->GetMoveStatus() == EPathFollowingStatus::Idle && boss->CanDecide())
+	//段差の高さは間合いに足さず、通常攻撃が届くまで近づく。
+	const bool outsideReach = distance > boss->GetMeleeDistance();
+	if(outsideReach && !boss->m_stationary && ai->GetMoveStatus() == EPathFollowingStatus::Idle && boss->CanDecide())
 	{
-		if (boss->GetPendingComboId().IsNone() && ai->LineOfSightTo(target)) { FollowFloor(*boss, *target, m_floorAngles); }
+		if(boss->GetPendingComboId().IsNone() && ai->LineOfSightTo(target)) { FollowFloor(*boss, *target, m_floorAngles); }
 	}
 
 	//全力走りの条件で追跡中か。

@@ -32,35 +32,58 @@
 #include "NavigationSystem.h"
 #include "Enemy/EnemyManager/EnemyManager.h"
 
+namespace EnemyCharacterBaseLimits
+{
+	//受け流しや弾きの受付秒数の上限。
+	constexpr float windowLimit = .5f;
+
+	//真後ろへ避ける角度。
+	constexpr float backAngle = 180.f;
+}
+
+
 //判定に使う幅や待ち時間。
 namespace EnemyCharacterBaseTuning
 {
 	//体の当たり判定の半径。
 	constexpr auto bodyRadius = 42.f;
+
 	//体の当たり判定の半分の高さ。
 	constexpr auto bodyHalfHeight = 96.0f;
+
 	//行動終了を待つ時間の余裕。
 	constexpr auto timeoutMargin = 3.f;
+
 	//歩ける場所を探す横幅。
 	constexpr auto navWidth = 30;
+
 	//歩ける場所を探す高さ。
 	constexpr auto navHeight = 150;
+
 	//初期体力の基準。
 	constexpr auto baseHealth = 600;
+
 	//続けられるコンボの段数。
 	constexpr auto maxComboSteps = 10;
+
 	//攻撃後の待ち時間の下限。
 	constexpr auto minRecovery = 0.05f;
+
 	//経路を調べる分割数。
 	constexpr auto pathSteps = 5;
+
 	//経路の横幅。
 	constexpr auto pathWidth = 25;
+
 	//地面との距離に持たせる余裕。
 	constexpr auto floorMargin = 4;
+
 	//計算に使う最小の刻み幅。
 	constexpr auto minStep = .1f;
+
 	//再生速度の下限。
 	constexpr auto minRate = .01f;
+
 	//抽選に使う重みの下限。
 	constexpr auto minWeight = 0.01f;
 }
@@ -90,7 +113,7 @@ AEnemyCharacterBase::AEnemyCharacterBase()
 void AEnemyCharacterBase::Landed(const FHitResult& _hit)
 {
 	Super::Landed(_hit);
-	if (m_audio) { m_audio->Play(EEnemySound::Land, _hit.ImpactPoint); }
+	if(m_audio) { m_audio->Play(EEnemySound::Land, _hit.ImpactPoint); }
 }
 
 //相手の防御結果を確認する標準処理。
@@ -112,34 +135,30 @@ float AEnemyCharacterBase::GetDefenseWindow(EDefenseResult _result, FName _actio
 {
 	//使用する行動の設定。
 	const FEnemyActionData* action = GetActiveAction();
-	if (!_actionId.IsNone())
+	if(!_actionId.IsNone())
 	{
-		if (!m_definition) { return 0.f; }
+		if(!m_definition) { return 0.f; }
+
 		action = m_definition->m_actions.FindByPredicate([_actionId](const FEnemyActionData& item)
 			{
 				return item.m_actionId == _actionId;
 			});
 	}
-	if (!action || action->m_damage <= 0.f) { return 0.f; }
-	if (_result == EDefenseResult::PerfectDodge)
+	if(!action || action->m_damage <= 0.f) { return 0.f; }
+	if(_result == EDefenseResult::PerfectDodge)
 	{
 		//回避できてもジャスト回避扱いにならない技を除く。
-		if (!m_definition || !m_definition->m_perfectDodge) { return 0.f; }
-		if (action->m_unblockable && m_definition->m_dodgeOnly) { return 0.f; }
+		if(!m_definition || !m_definition->m_perfectDodge) { return 0.f; }
+		if(action->m_unblockable && m_definition->m_dodgeOnly) { return 0.f; }
 
 		//技ごとの受付時間がなければ、敵の共通設定を使う。
 		const float window = action->m_dodgeWindow > 0.f ? action->m_dodgeWindow : m_definition->m_dodgeWindow;
-		return FMath::Clamp(window, 0.f, .5f);
+		return FMath::Clamp(window, 0.f, EnemyCharacterBaseLimits::windowLimit);
 	}
-	if (action->m_unblockable) { return 0.f; }
-	if (_result == EDefenseResult::Parry)
-	{
-		return FMath::Clamp(action->m_parryWindow, 0.f, .5f);
-	}
-	if (_result == EDefenseResult::Deflect)
-	{
-		return FMath::Clamp(action->m_deflectWindow, 0.f, .5f);
-	}
+	if(action->m_unblockable) { return 0.f; }
+	if(_result == EDefenseResult::Parry) { return FMath::Clamp(action->m_parryWindow, 0.f, EnemyCharacterBaseLimits::windowLimit); }
+	if(_result == EDefenseResult::Deflect) { return FMath::Clamp(action->m_deflectWindow, 0.f, EnemyCharacterBaseLimits::windowLimit); }
+
 	return 0.f;
 }
 
@@ -154,10 +173,8 @@ bool AEnemyCharacterBase::IsDefenseInputValid(EDefenseResult _result, float _ela
 //二刀のガードには専用のモンタージュを使う。
 UAnimMontage* AEnemyCharacterBase::GetMoveMontage(const FEnemyActionData& _action) const
 {
-	if (_action.m_kind == EEnemyAction::Guard && m_definition && m_definition->m_dualGuard && m_combat->HasTwoSwords())
-	{
-		return m_definition->m_dualGuard;
-	}
+	if(_action.m_kind == EEnemyAction::Guard && m_definition && m_definition->m_dualGuard && m_combat->HasTwoSwords()) { return m_definition->m_dualGuard; }
+
 	return _action.m_montage;
 }
 
@@ -166,16 +183,16 @@ float AEnemyCharacterBase::GetActionTimeout(const FEnemyActionData& _action) con
 {
 	//技が未設定なら、短い待ち時間だけを返す。
 	const auto* move = GetMoveMontage(_action);
-	if (!move) { return EnemyCharacterBaseTuning::timeoutMargin; }
+	if(!move) { return EnemyCharacterBaseTuning::timeoutMargin; }
 
 	//技の長さを実際の再生速度で割る。
 	const float moveRate = FMath::Max(EnemyCharacterBaseTuning::minRate, GetAttackRate(_action) * move->RateScale);
 	float wait = move->GetPlayLength() / moveRate + EnemyCharacterBaseTuning::timeoutMargin;
 
 	//抜刀や納刀が先に入る場合は、その再生時間を足す。
-	if (_action.ChangesSwordStance())
+	if(_action.ChangesSwordStance())
 	{
-		if (const auto* change = m_combat->GetBladeChange(_action.m_dualBlade))
+		if(const auto* change = m_combat->GetBladeChange(_action.m_dualBlade))
 		{
 			//持ち替えには技とは別の再生速度を使う。
 			const float changeRate = FMath::Max(EnemyCharacterBaseTuning::minRate, change->RateScale);
@@ -190,17 +207,17 @@ bool AEnemyCharacterBase::ApplyPerfectDodge(AActor* _target)
 {
 
 	//今の攻撃で狙っている相手に、一度だけ成功を通知する。
-	if (!HasAuthority() || !IsActing() || WasPerfectDodged()) { return false; }
-	if (!IsValid(_target) || _target != m_combatTarget) { return false; }
+	if(!HasAuthority() || !IsActing() || WasPerfectDodged()) { return false; }
+	if(!IsValid(_target) || _target != m_combatTarget) { return false; }
 
 	//ダメージがあり、ジャスト回避を受け付ける技か確認する。
 	const auto* action = GetActiveAction();
-	if (!action || action->m_damage <= 0.f) { return false; }
-	if (GetDefenseWindow(EDefenseResult::PerfectDodge) <= 0.f) { return false; }
+	if(!action || action->m_damage <= 0.f) { return false; }
+	if(GetDefenseWindow(EDefenseResult::PerfectDodge) <= 0.f) { return false; }
 
 	//攻撃が終了した後に届いた判定は使わない。
 	auto* anim = GetMesh()->GetAnimInstance();
-	if (!anim || !anim->Montage_IsPlaying(action->m_montage)) { return false; }
+	if(!anim || !anim->Montage_IsPlaying(action->m_montage)) { return false; }
 
 	//回避済みと記録し、次のコンボと打ち上げを取り消す。
 	m_dodged = true;
@@ -209,7 +226,7 @@ bool AEnemyCharacterBase::ApplyPerfectDodge(AActor* _target)
 	OnPerfectDodge(_target);
 
 	//回避に成功した相手へ、演出用の通知を一度だけ送る。
-	if (_target->GetClass()->ImplementsInterface(UEBDefenseFeedback::StaticClass()))
+	if(_target->GetClass()->ImplementsInterface(UEBDefenseFeedback::StaticClass()))
 	{
 		IEBDefenseFeedback::Execute_AttackDefended(_target, this, EDefenseResult::PerfectDodge);
 	}
@@ -222,26 +239,23 @@ void AEnemyCharacterBase::Tick(float _delta)
 	Super::Tick(_delta);
 
 	//打ち上げ後は地上の接近判断を待たず、予約した空中技を出す。
-	if (HasAuthority() && !m_nextActionId.IsNone() && GetCharacterMovement()->IsFalling() && CanDecide())
+	if(HasAuthority() && !m_nextActionId.IsNone() && GetCharacterMovement()->IsFalling() && CanDecide())
 	{
 		RequestAction(m_nextActionId);
 	}
 
 	//使用する行動の設定。
 	const auto* action = GetActiveAction();
-	if (!HasAuthority() || !action || action->m_backSpeed <= 0.f || !GetCharacterMovement()->IsMovingOnGround())
-	{
-		return;
-	}
+	if(!HasAuthority() || !action || action->m_backSpeed <= 0.f || !GetCharacterMovement()->IsMovingOnGround()) { return; }
 
 	//アニメーションを再生する部品。
 	const auto* anim = GetMesh()->GetAnimInstance();
-	if (!anim || !anim->Montage_IsPlaying(action->m_montage)) { return; }
+	if(!anim || !anim->Montage_IsPlaying(action->m_montage)) { return; }
 
 	//処理に使う時間。
 	const float time = anim->Montage_GetPosition(action->m_montage);
 
-	if (time >= action->m_backStart && time < action->m_backEnd)
+	if(time >= action->m_backStart && time < action->m_backEnd)
 	{
 		//再生が遅くなった時は移動も遅くし、足だけ置いていかれないようにする。
 		const float rate = FMath::Abs(anim->Montage_GetPlayRate(action->m_montage) * action->m_montage->RateScale);
@@ -268,19 +282,19 @@ void AEnemyCharacterBase::Tick(float _delta)
 
 		//床が無い場所や、一歩で越せない段差では退避を止める。
 		auto* movement = GetCharacterMovement();
-		if (!foundFloor || FMath::Abs(floor.Location.Z - feet) > movement->MaxStepHeight)
+		if(!foundFloor || FMath::Abs(floor.Location.Z - feet) > movement->MaxStepHeight)
 		{
 			movement->StopMovementImmediately();
 			return;
 		}
 		GetCharacterMovement()->MaxWalkSpeed = speed;
-		if (m_findRetreatAngle)
+		if(m_findRetreatAngle)
 		{
 
 			//退避の区間だけ床に沿って動かし、壁に当たる手前で止める。
 			FHitResult hit;
 			GetCharacterMovement()->SafeMoveUpdatedComponent(dir * speed * _delta, GetActorQuat(), true, hit);
-			if (hit.IsValidBlockingHit()) { m_evadeDir = FindEvadePath(*action); }
+			if(hit.IsValidBlockingHit()) { m_evadeDir = FindEvadePath(*action); }
 		}
 		else
 		{
@@ -314,7 +328,7 @@ void AEnemyCharacterBase::BeginPlay()
 	Super::BeginPlay();
 
 	//別の移動補正がある時は、その設定を上書きしない。
-	if (!GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.IsBound())
+	if(!GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.IsBound())
 	{
 		GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.BindUObject(this, &AEnemyCharacterBase::AimAttackMove);
 	}
@@ -322,7 +336,7 @@ void AEnemyCharacterBase::BeginPlay()
 	GetCharacterMovement()->MaxWalkSpeed = m_moveSpeed;
 	m_abilitySystemComponent->InitializeCombat(this, this, m_attributeSet);
 
-	if (HasAuthority())
+	if(HasAuthority())
 	{
 		m_abilitySystemComponent->GiveAbility(FGameplayAbilitySpec(UActionAbility::StaticClass(), 1));
 	}
@@ -353,18 +367,15 @@ void AEnemyCharacterBase::SetHealthPool(float _max)
 //防御を確認して体力を減らす。
 float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damageEvent, AController* _instigator, AActor* _causer)
 {
-	if (!HasAuthority() || !FMath::IsFinite(_damage) || _damage <= 0 || !CanBeDamaged() || !IsCombatActive() || m_combat->m_bInvulnerable)
-	{
-		return 0.0f;
-	}
+	if(!HasAuthority() || !FMath::IsFinite(_damage) || _damage <= 0 || !CanBeDamaged() || !IsCombatActive() || m_combat->m_bInvulnerable) { return 0.0f; }
 
 	//攻撃してきた相手。
 	AActor* attacker = Cast<APawn>(_causer);
-	if (!attacker)
+	if(!attacker)
 	{
 		attacker = _instigator && _instigator->GetPawn() ? _instigator->GetPawn() : _causer;
 	}
-	if (attacker && attacker->GetOwner() && !Cast<APawn>(attacker))
+	if(attacker && attacker->GetOwner() && !Cast<APawn>(attacker))
 	{
 		attacker = attacker->GetOwner();
 	}
@@ -380,11 +391,12 @@ float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damage
 
 	//間にいる味方の盾で防いだ時は、被弾を通知しない。
 	auto* formation = GetWorld()->GetSubsystem<UMinionCombatDirector>();
-	if (!unblockable && formation && formation->TryCover(attacker, *this, heavyAttack)) { return 0.f; }
+	if(!unblockable && formation && formation->TryCover(attacker, *this, heavyAttack)) { return 0.f; }
 
 	//実際に反映できた体力の変化量。
 	float accepted = Super::TakeDamage(_damage, _damageEvent, _instigator, _causer);
-	if (!FMath::IsFinite(accepted) || accepted <= 0) { return 0.0f; }
+	if(!FMath::IsFinite(accepted) || accepted <= 0) { return 0.0f; }
+
 	OnAttackReceived(attacker);
 
 	//ガードの動作が切り替わる前に、受け止めた盾を覚える。
@@ -401,44 +413,44 @@ float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damage
 	const bool shieldRole = minion && minion->UsesShieldStance();
 	const bool countsHeavy = heavyAttack && !bladeClash && (!strongGuard || blocked);
 	const bool broken = shieldRole ? m_defense->RecordShieldHit(attacker, blocked) : m_defense->RecordHeavyHit(attacker, countsHeavy);
-	if (broken)
+	if(broken)
 	{
 		result = EDefenseResult::GuardBreak;
 	}
 
 	//防御で受けた時は体の命中と別の火花を出す。
-	if (result == EDefenseResult::Guard || bladeClash || (blocked && shield))
+	if(result == EDefenseResult::Guard || bladeClash || (blocked && shield))
 	{
 		m_hitFx->PlayClash(attacker, blocked ? shield : nullptr);
 	}
 
-	if (blocked && (strongGuard || shield))
+	if(blocked && (strongGuard || shield))
 	{
 		//盾や強いガードは、崩された一撃まで受け止める。
-		if (strongGuard && result == EDefenseResult::Guard) { OnStrongBlock(); }
+		if(strongGuard && result == EDefenseResult::Guard) { OnStrongBlock(); }
 		m_defense->PublishResult(attacker, result);
 		return 0.f;
 	}
 
-	if (result == EDefenseResult::Deflect || result == EDefenseResult::Parry)
+	if(result == EDefenseResult::Deflect || result == EDefenseResult::Parry)
 	{
 		m_defense->PublishResult(attacker, result);
 		return 0.0f;
 	}
 
-	if (result == EDefenseResult::Guard)
+	if(result == EDefenseResult::Guard)
 	{
 		accepted *= FMath::Clamp(m_definition->m_guardDamageScale, 0.0f, 1.0f);
 	}
 
 	//体勢を保っている間の強攻撃だけを鎧で軽くする。
 	const bool armorHolds = m_definition && m_definition->m_useGuardBreak && !m_defense->m_bGuardBroken;
-	if (armorHolds && heavyAttack && !unblockable)
+	if(armorHolds && heavyAttack && !unblockable)
 	{
 		accepted *= FMath::Clamp(m_definition->m_heavyArmorScale, 0.f, 1.f);
 	}
 
-	if (accepted <= 0.0f)
+	if(accepted <= 0.0f)
 	{
 		m_defense->PublishResult(attacker, result);
 		return 0.0f;
@@ -447,12 +459,12 @@ float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damage
 	//反映したダメージ。
 	const float applied = FMath::Min(GetHealth(), accepted);
 
-	if (applied > 0.f && result != EDefenseResult::Guard)
+	if(applied > 0.f && result != EDefenseResult::Guard)
 	{
 		//本人の一撃を受けた敵だけ、タンク分身から狙いを切り替える。
-		if (m_targeting->RetaliateAfterHit(attacker))
+		if(m_targeting->RetaliateAfterHit(attacker))
 		{
-			if (auto* group = FindComponentByClass<UMinionFormation>()) { group->Provoke(attacker); }
+			if(auto* group = FindComponentByClass<UMinionFormation>()) { group->Provoke(attacker); }
 		}
 
 		//ぶつかった場所の情報。
@@ -474,7 +486,7 @@ float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damage
 void AEnemyCharacterBase::SetState(EEnemyState _newState)
 {
 	m_state = _newState;
-	if (!IsCombatActive()) { m_defense->ResetDefense(); }
+	if(!IsCombatActive()) { m_defense->ResetDefense(); }
 
 	m_abilitySystemComponent->SetLooseGameplayTagCount(CombatTags::StateDead, m_state == EEnemyState::Dead ? 1 : 0);
 	m_abilitySystemComponent->SetLooseGameplayTagCount(CombatTags::StateSuspended, m_state == EEnemyState::Suspended ? 1 : 0);
@@ -485,29 +497,30 @@ void AEnemyCharacterBase::SetState(EEnemyState _newState)
 void AEnemyCharacterBase::HealthChanged(const FOnAttributeChangeData& _data)
 {
 	m_onHealthChanged.Broadcast(_data.NewValue, GetMaxHealth());
-	if (_data.NewValue <= 0.0f && IsCombatActive()) { HandleHealthDepleted(); }
+	if(_data.NewValue <= 0.0f && IsCombatActive()) { HandleHealthDepleted(); }
 }
 
 //消滅を開始した敵は、演出が終わった時に片付ける。
 void AEnemyCharacterBase::LifeSpanExpired()
 {
-	if (m_deathFade->IsFading()) { return; }
+	if(m_deathFade->IsFading()) { return; }
+
 	Super::LifeSpanExpired();
 }
 
 //体力がなくなった時の処理を行う。
 void AEnemyCharacterBase::HandleHealthDepleted()
 {
-	if (m_audio) { m_audio->Play(EEnemySound::Death, GetActorLocation()); }
+	if(m_audio) { m_audio->Play(EEnemySound::Death, GetActorLocation()); }
 	SetState(EEnemyState::Dead);
 	CancelAction();
 	SetCanBeDamaged(false);
 
-	if (AAIController* aiController = Cast<AAIController>(GetController()))
+	if(AAIController* aiController = Cast<AAIController>(GetController()))
 	{
 		aiController->StopMovement();
 
-		if (UBrainComponent* brain = aiController->GetBrainComponent())
+		if(UBrainComponent* brain = aiController->GetBrainComponent())
 		{
 			brain->StopLogic(TEXT("Dead"));
 		}
@@ -519,7 +532,7 @@ void AEnemyCharacterBase::HandleHealthDepleted()
 
 	//死亡用のモンタージュが設定されていれば再生する。
 	float deathLength = 0.f;
-	if (m_definition && m_definition->m_deathMontage)
+	if(m_definition && m_definition->m_deathMontage)
 	{
 		const float length = PlayAnimMontage(m_definition->m_deathMontage);
 		const float rate = FMath::Max(UE_SMALL_NUMBER, FMath::Abs(m_definition->m_deathMontage->RateScale));
@@ -527,14 +540,14 @@ void AEnemyCharacterBase::HandleHealthDepleted()
 	}
 	m_deathFade->Start(deathLength + GetDeathHold(), m_deathMaterial, FSimpleDelegate::CreateWeakLambda(this, [this]()
 		{
-			if (HasAuthority()) { Destroy(); }
+			if(HasAuthority()) { Destroy(); }
 		}));
 
 	//イベントで使用される敵なら死亡を通知する
-	if (m_IsEventEnemy)
+	if(m_IsEventEnemy)
 	{
 		UEnemyManager* EnemyManager = GetWorld()->GetSubsystem<UEnemyManager>();
-		if (!EnemyManager) { return; }
+		if(!EnemyManager) { return; }
 
 		EnemyManager->NotifyEventEnemyDefeated(this);
 	}
@@ -569,43 +582,28 @@ bool AEnemyCharacterBase::CanDecide() const
 //攻撃を使う条件がそろっているか調べる。
 bool AEnemyCharacterBase::CanUseAction(int32 _actionIndex, float _distance) const
 {
-	if (!m_definition || !m_definition->m_actions.IsValidIndex(_actionIndex) || !IsValid(m_combatTarget))
-	{
-		return false;
-	}
+	if(!m_definition || !m_definition->m_actions.IsValidIndex(_actionIndex) || !IsValid(m_combatTarget)) { return false; }
 
 	//使用する行動の設定。
 	const FEnemyActionData& action = m_definition->m_actions[_actionIndex];
 
-	// !m_abilitySystemComponent->HasAllMatchingGameplayTags|必要なタグがない場合や、禁止タグがある場合は選ばない。
-	if (!m_abilitySystemComponent || !m_abilitySystemComponent->HasAllMatchingGameplayTags(action.m_requiredTags) || m_abilitySystemComponent->HasAnyMatchingGameplayTags(action.m_blockedTags))
-	{
-		return false;
-	}
+	//必要なタグがない場合や、禁止タグがある場合は選ばない。
+	if(!m_abilitySystemComponent || !m_abilitySystemComponent->HasAllMatchingGameplayTags(action.m_requiredTags) || m_abilitySystemComponent->HasAnyMatchingGameplayTags(action.m_blockedTags)) { return false; }
 
 	//対象のキャラクター。
 	const auto* character = Cast<ACharacter>(m_combatTarget.Get());
 
 	//地上・空中・相手の状態が攻撃の条件に合うか調べる。
-	if (action.m_airOnly != GetCharacterMovement()->IsFalling()) { return false; }
+	if(action.m_airOnly != GetCharacterMovement()->IsFalling()) { return false; }
 
-	if (action.m_targetGround && (!character || !character->GetCharacterMovement()->IsMovingOnGround()))
-	{
-		return false;
-	}
-	if (action.m_reactOnly && !m_defense->IsTargetAttacking(m_combatTarget)) { return false; }
+	if(action.m_targetGround && (!character || !character->GetCharacterMovement()->IsMovingOnGround())) { return false; }
+	if(action.m_reactOnly && !m_defense->IsTargetAttacking(m_combatTarget)) { return false; }
 
-	if (action.m_targetAir && (!character || !character->GetCharacterMovement()->IsFalling()))
-	{
-		return false;
-	}
-	if (FMath::Abs(GetActorLocation().Z - m_combatTarget->GetActorLocation().Z) > action.m_heightGap)
-	{
-		return false;
-	}
-	if (action.m_launch && !CanLiftTarget(m_combatTarget)) { return false; }
-	if (action.m_launch && GetWorld()->GetTimeSeconds() < m_nextLift) { return false; }
-	if (action.m_backSpeed > 0.f && !CanEvade(action)) { return false; }
+	if(action.m_targetAir && (!character || !character->GetCharacterMovement()->IsFalling())) { return false; }
+	if(FMath::Abs(GetActorLocation().Z - m_combatTarget->GetActorLocation().Z) > action.m_heightGap) { return false; }
+	if(action.m_launch && !CanLiftTarget(m_combatTarget)) { return false; }
+	if(action.m_launch && GetWorld()->GetTimeSeconds() < m_nextLift) { return false; }
+	if(action.m_backSpeed > 0.f && !CanEvade(action)) { return false; }
 
 	//再使用までの待ち時間。
 	const double* cooldown = m_actionCooldowns.Find(action.m_actionId);
@@ -620,15 +618,13 @@ bool AEnemyCharacterBase::CanUseAction(int32 _actionIndex, float _distance) cons
 //突進攻撃を開始できるか調べる。
 bool AEnemyCharacterBase::CanRushAttack(float _distance) const
 {
-	if (!CanDecide() || !m_definition || !m_nextActionId.IsNone()) { return false; }
+	if(!CanDecide() || !m_definition || !m_nextActionId.IsNone()) { return false; }
+
 	for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
 	{
 		//使用する行動の設定。
 		const FEnemyActionData& action = m_definition->m_actions[i];
-		if (action.m_comboEntry && action.m_kind != EEnemyAction::Guard && CanUseAction(i, _distance))
-		{
-			return true;
-		}
+		if(action.m_comboEntry && action.m_kind != EEnemyAction::Guard && CanUseAction(i, _distance)) { return true; }
 	}
 	return false;
 }
@@ -636,15 +632,13 @@ bool AEnemyCharacterBase::CanRushAttack(float _distance) const
 //次のコンボの設定を探す。
 int32 AEnemyCharacterBase::FindComboAction(FName _actionId, bool _allowGuard) const
 {
-	if (!m_definition || _actionId.IsNone()) { return INDEX_NONE; }
+	if(!m_definition || _actionId.IsNone()) { return INDEX_NONE; }
+
 	for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
 	{
 		const auto& action = m_definition->m_actions[i];
 		const bool allowed = _allowGuard || action.m_kind != EEnemyAction::Guard;
-		if (allowed && action.m_actionId == _actionId && CanUseAction(i))
-		{
-			return i;
-		}
+		if(allowed && action.m_actionId == _actionId && CanUseAction(i)) { return i; }
 	}
 	return INDEX_NONE;
 }
@@ -652,8 +646,9 @@ int32 AEnemyCharacterBase::FindComboAction(FName _actionId, bool _allowGuard) co
 //次の一手を出せない距離・状態なら予約を外す。
 void AEnemyCharacterBase::CheckComboRange()
 {
-	if (m_nextActionId.IsNone() || !CanDecide()) { return; }
-	if (FindComboAction(m_nextActionId) != INDEX_NONE) { return; }
+	if(m_nextActionId.IsNone() || !CanDecide()) { return; }
+	if(FindComboAction(m_nextActionId) != INDEX_NONE) { return; }
+
 	m_nextActionId = NAME_None;
 	m_comboSteps = 0;
 }
@@ -661,51 +656,45 @@ void AEnemyCharacterBase::CheckComboRange()
 //距離と状態に合う攻撃を抽選する。
 int32 AEnemyCharacterBase::ChooseAction() const
 {
-	if (!m_definition || !m_combatTarget) { return INDEX_NONE; }
+	if(!m_definition || !m_combatTarget) { return INDEX_NONE; }
 
 	//受け流し後の反撃を、通常の行動より先に選ぶ。
 	const int32 counter = FindComboAction(m_defense->GetCounterAction());
-	if (counter != INDEX_NONE) { return counter; }
+	if(counter != INDEX_NONE) { return counter; }
 
 	//攻撃された後のガード予約があれば先に使う。
-	if (m_defense->HasGuardRequest() && m_defense->ShouldStartGuard())
+	if(m_defense->HasGuardRequest() && m_defense->ShouldStartGuard())
 	{
 		for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
 		{
-			if (m_definition->m_actions[i].m_kind == EEnemyAction::Guard && CanUseAction(i))
-			{
-				return i;
-			}
+			if(m_definition->m_actions[i].m_kind == EEnemyAction::Guard && CanUseAction(i)) { return i; }
 		}
 	}
 
 	//次につなぐ攻撃。
 	const int32 followUp = FindComboAction(m_nextActionId);
-	if (followUp != INDEX_NONE) { return followUp; }
+	if(followUp != INDEX_NONE) { return followUp; }
 
 	//相手が攻撃中なら、設定した確率で回避を選ぶ。
-	if (m_defense->IsTargetAttacking(m_combatTarget) && FMath::FRand() < m_definition->m_evadeChance)
+	if(m_defense->IsTargetAttacking(m_combatTarget) && FMath::FRand() < m_definition->m_evadeChance)
 	{
 
 		//選択できる候補。
 		TArray<int32> options;
 		for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
-			if (m_definition->m_actions[i].m_kind == EEnemyAction::Dodge && m_definition->m_actions[i].m_reactOnly && CanUseAction(i))
+			if(m_definition->m_actions[i].m_kind == EEnemyAction::Dodge && m_definition->m_actions[i].m_reactOnly && CanUseAction(i))
 			{
 				options.Add(i);
 			}
-		if (!options.IsEmpty()) { return options[FMath::RandRange(0, options.Num() - 1)]; }
+		if(!options.IsEmpty()) { return options[FMath::RandRange(0, options.Num() - 1)]; }
 	}
 
 	//ガードが必要な時はガード用の行動を探す。
-	if (m_defense->ShouldStartGuard())
+	if(m_defense->ShouldStartGuard())
 	{
 		for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
 		{
-			if (m_definition->m_actions[i].m_kind == EEnemyAction::Guard && CanUseAction(i))
-			{
-				return i;
-			}
+			if(m_definition->m_actions[i].m_kind == EEnemyAction::Guard && CanUseAction(i)) { return i; }
 		}
 	}
 
@@ -713,7 +702,7 @@ int32 AEnemyCharacterBase::ChooseAction() const
 	TArray<int32> specials;
 	for (int32 i = 0; i < m_definition->m_actions.Num(); ++i)
 	{
-		if (m_definition->m_actions[i].m_special && m_definition->m_actions[i].m_weight > 0.f &&
+		if(m_definition->m_actions[i].m_special && m_definition->m_actions[i].m_weight > 0.f &&
 			m_definition->m_actions[i].m_comboEntry && CanUseAction(i))
 		{
 			specials.Add(i);
@@ -721,10 +710,7 @@ int32 AEnemyCharacterBase::ChooseAction() const
 	}
 
 	const float specialChance = m_definition->m_specialChance * GetSpecialAttackChanceScale();
-	if (!specials.IsEmpty() && FMath::FRand() < FMath::Clamp(specialChance, 0.f, 1.f))
-	{
-		return specials[FMath::RandRange(0, specials.Num() - 1)];
-	}
+	if(!specials.IsEmpty() && FMath::FRand() < FMath::Clamp(specialChance, 0.f, 1.f)) { return specials[FMath::RandRange(0, specials.Num() - 1)]; }
 
 	//今の距離や再使用時間で選べる技だけを数える。
 	float sum = 0;
@@ -739,8 +725,8 @@ int32 AEnemyCharacterBase::ChooseAction() const
 		//使用する行動の設定。
 		const FEnemyActionData& action = m_definition->m_actions[i];
 
-		// action.m_special|開始条件を満たさない行動は抽選から外す。
-		if (!CanUseAction(i) || action.m_special || !action.m_comboEntry || action.m_kind == EEnemyAction::Guard || action.m_reactOnly)
+		//開始条件を満たさない行動は抽選から外す。
+		if(!CanUseAction(i) || action.m_special || !action.m_comboEntry || action.m_kind == EEnemyAction::Guard || action.m_reactOnly)
 		{
 			continue;
 		}
@@ -751,11 +737,11 @@ int32 AEnemyCharacterBase::ChooseAction() const
 		//抽選での選ばれやすさ。
 		const float weight = FMath::Max(0.f, action.m_weight) * GetActionWeightMultiplier(action) * repeat;
 
-		if (weight > 0)
+		if(weight > 0)
 		{
 			sum += weight;
 			choices.Emplace(i, weight);
-			if (preferCombo && action.m_fullCombo)
+			if(preferCombo && action.m_fullCombo)
 			{
 				fullCombos.Emplace(i, weight);
 				comboSum += weight;
@@ -764,7 +750,7 @@ int32 AEnemyCharacterBase::ChooseAction() const
 	}
 
 	//連撃が届かない時は、通常の攻撃候補を使う。
-	if (!fullCombos.IsEmpty())
+	if(!fullCombos.IsEmpty())
 	{
 		choices = MoveTemp(fullCombos);
 		sum = comboSum;
@@ -775,7 +761,7 @@ int32 AEnemyCharacterBase::ChooseAction() const
 	for (const auto& choice : choices)
 	{
 		pick -= choice.Value;
-		if (pick <= 0) { return choice.Key; }
+		if(pick <= 0) { return choice.Key; }
 	}
 
 	return choices.IsEmpty() ? INDEX_NONE : choices.Last().Key;
@@ -790,26 +776,23 @@ FName AEnemyCharacterBase::SelectComboBranch(const FEnemyActionData& _action, bo
 //今回の攻撃が命中したことを記録する。
 void AEnemyCharacterBase::RecordAttackHit()
 {
-	if (IsActing()) { m_bActionHit = true; }
+	if(IsActing()) { m_bActionHit = true; }
 }
 
 //ガード崩れのエフェクトを表示する。
 void AEnemyCharacterBase::ShowGuardBreak_Implementation()
 {
-	if (m_audio) { m_audio->Emit_Implementation(EEnemySound::Break, GetActorLocation(), 1.f); }
-	if (GetNetMode() != NM_DedicatedServer) { GuardBreakFX(); }
+	if(m_audio) { m_audio->Emit_Implementation(EEnemySound::Break, GetActorLocation(), 1.f); }
+	if(GetNetMode() != NM_DedicatedServer) { GuardBreakFX(); }
 }
 
 //攻撃を防がれた結果を受け取る。
 void AEnemyCharacterBase::AttackDefended_Implementation(AActor* _defender, EDefenseResult _result)
 {
-	if (!IsActing() || !HasAuthority() || _defender != m_combatTarget || _result == EDefenseResult::None)
-	{
-		return;
-	}
+	if(!IsActing() || !HasAuthority() || _defender != m_combatTarget || _result == EDefenseResult::None) { return; }
 
 	//ジャスト回避の成功を通知する。
-	if (_result == EDefenseResult::PerfectDodge)
+	if(_result == EDefenseResult::PerfectDodge)
 	{
 		ApplyPerfectDodge(_defender);
 		return;
@@ -817,13 +800,10 @@ void AEnemyCharacterBase::AttackDefended_Implementation(AActor* _defender, EDefe
 
 	//使用する行動の設定。
 	const auto* action = GetActiveAction();
-	if (action && action->m_unblockable && (_result == EDefenseResult::Guard || _result == EDefenseResult::Deflect || _result == EDefenseResult::Parry))
-	{
-		return;
-	}
+	if(action && action->m_unblockable && (_result == EDefenseResult::Guard || _result == EDefenseResult::Deflect || _result == EDefenseResult::Parry)) { return; }
 
 	//相手のガードを崩せた時は命中として記録する。
-	if (_result == EDefenseResult::GuardBreak)
+	if(_result == EDefenseResult::GuardBreak)
 	{
 		m_bActionBlocked = false;
 		m_bActionHit = true;
@@ -838,7 +818,7 @@ void AEnemyCharacterBase::AttackDefended_Implementation(AActor* _defender, EDefe
 //今選べる攻撃を返す。
 const FEnemyActionData* AEnemyCharacterBase::GetReadyAction(FName _actionId) const
 {
-	if (!CanDecide()) { return nullptr; }
+	if(!CanDecide()) { return nullptr; }
 
 	//配列の中の位置。
 	const int32 index = FindComboAction(_actionId);
@@ -848,18 +828,18 @@ const FEnemyActionData* AEnemyCharacterBase::GetReadyAction(FName _actionId) con
 //指定した攻撃の実行を依頼する。
 bool AEnemyCharacterBase::RequestAction(FName _actionId)
 {
-	if (!CanDecide() || !HasAuthority()) { return false; }
+	if(!CanDecide() || !HasAuthority()) { return false; }
 
 	m_activeIndex = _actionId.IsNone() ? ChooseAction() : FindComboAction(_actionId, true);
 
-	if (m_activeIndex == INDEX_NONE)
+	if(m_activeIndex == INDEX_NONE)
 	{
 		m_nextActionId = NAME_None;
 		m_comboSteps = 0;
 		return false;
 	}
 
-	if (m_definition->m_actions[m_activeIndex].m_kind == EEnemyAction::Guard)
+	if(m_definition->m_actions[m_activeIndex].m_kind == EEnemyAction::Guard)
 	{
 		m_defense->ConsumeGuardRequest();
 	}
@@ -874,7 +854,7 @@ bool AEnemyCharacterBase::RequestAction(FName _actionId)
 
 	m_savedSpeed = GetCharacterMovement()->MaxWalkSpeed;
 	m_savedTurn = GetCharacterMovement()->bOrientRotationToMovement;
-	if (m_definition->m_actions[m_activeIndex].m_backSpeed > 0.f)
+	if(m_definition->m_actions[m_activeIndex].m_backSpeed > 0.f)
 	{
 		m_evadeDir = FindEvadePath(m_definition->m_actions[m_activeIndex]);
 		GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -890,39 +870,39 @@ bool AEnemyCharacterBase::RequestAction(FName _actionId)
 	const bool flying = move->IsFlying();
 	const bool airborne = move->IsFalling();
 
-	if (AAIController* aiController = Cast<AAIController>(GetController()))
+	if(AAIController* aiController = Cast<AAIController>(GetController()))
 	{
 		aiController->StopMovement();
 	}
 
-	if (flying)
+	if(flying)
 	{
 		move->Velocity = speed;
 	}
 	else
 	{
 		move->StopMovementImmediately();
-		if (airborne) { move->Velocity.Z = speed.Z; }
+		if(airborne) { move->Velocity.Z = speed.Z; }
 	}
 
 	//相手へ向かう方向。
 	FVector targetDirection = m_combatTarget->GetActorLocation() - GetActorLocation();
 	targetDirection.Z = 0;
-	if (!targetDirection.IsNearlyZero()) { SetActorRotation(targetDirection.Rotation()); }
+	if(!targetDirection.IsNearlyZero()) { SetActorRotation(targetDirection.Rotation()); }
 
 	//BPで選んだ行動タグを、演出を見る側にも知らせる。
 	const auto& tags = m_definition->m_actions[m_activeIndex].m_activeTags;
 	m_abilitySystemComponent->AddLooseGameplayTags(tags, 1, EGameplayTagReplicationState::TagOnly);
 
 	m_abilitySystemComponent->SetLooseGameplayTagCount(CombatTags::StateActing, 1);
-	if (!m_abilitySystemComponent->TryActivateAbilityByClass(UActionAbility::StaticClass()))
+	if(!m_abilitySystemComponent->TryActivateAbilityByClass(UActionAbility::StaticClass()))
 	{
 		FinishAction(true);
 		return false;
 	}
 
 	//反撃が始まったら予約を消し、重ねて発動しない。
-	if (IsActing() && m_definition->m_actions[m_activeIndex].m_kind == EEnemyAction::Counter)
+	if(IsActing() && m_definition->m_actions[m_activeIndex].m_kind == EEnemyAction::Counter)
 	{
 		m_defense->ClearCounter();
 	}
@@ -933,10 +913,8 @@ bool AEnemyCharacterBase::RequestAction(FName _actionId)
 //現在実行している攻撃の設定を返す。
 const FEnemyActionData* AEnemyCharacterBase::GetActiveAction() const
 {
-	if (!m_definition || !m_definition->m_actions.IsValidIndex(m_activeIndex))
-	{
-		return nullptr;
-	}
+	if(!m_definition || !m_definition->m_actions.IsValidIndex(m_activeIndex)) { return nullptr; }
+
 	return &m_definition->m_actions[m_activeIndex];
 }
 
@@ -952,7 +930,7 @@ void AEnemyCharacterBase::FinishAction(bool _cancelled)
 	const bool dodged = WasPerfectDodged();
 	m_dodged = false;
 
-	if (action && action->m_backSpeed > 0.f)
+	if(action && action->m_backSpeed > 0.f)
 	{
 		GetCharacterMovement()->MaxWalkSpeed = m_savedSpeed;
 		GetCharacterMovement()->bOrientRotationToMovement = m_savedTurn;
@@ -961,16 +939,16 @@ void AEnemyCharacterBase::FinishAction(bool _cancelled)
 
 	m_nextActionId = NAME_None;
 
-	if (action)
+	if(action)
 	{
-		if (!_cancelled && action->m_kind != EEnemyAction::Guard && action->m_kind != EEnemyAction::Dodge)
+		if(!_cancelled && action->m_kind != EEnemyAction::Guard && action->m_kind != EEnemyAction::Dodge)
 		{
 			m_lastAction = action->m_actionId;
-			if (m_definition->m_comboAfter > 0 && action->m_damage > 0.f)
+			if(m_definition->m_comboAfter > 0 && action->m_damage > 0.f)
 			{
 				m_attacksSinceCombo = action->m_fullCombo ? 0 : FMath::Min(m_attacksSinceCombo + 1, m_definition->m_comboAfter);
 			}
-			if (action->m_damage > 0.f)
+			if(action->m_damage > 0.f)
 			{
 				RecordMoveResult(m_lastAction, m_bActionHit && !m_bActionBlocked);
 			}
@@ -978,26 +956,26 @@ void AEnemyCharacterBase::FinishAction(bool _cancelled)
 		m_actionCooldowns.Add(action->m_actionId, GetWorld()->GetTimeSeconds() + action->m_cooldown);
 
 		//成功した打ち上げの後は、次の打ち上げまで待つ。
-		if (action->m_launch && m_bActionHit)
+		if(action->m_launch && m_bActionHit)
 		{
 			m_nextLift = GetWorld()->GetTimeSeconds() + FMath::Max(0.f, m_definition->m_liftCooldown);
 		}
 
-		if (!_cancelled && !dodged && m_definition && m_comboSteps < FMath::Clamp(m_definition->m_maxComboSteps, 1, EnemyCharacterBaseTuning::maxComboSteps))
+		if(!_cancelled && !dodged && m_definition && m_comboSteps < FMath::Clamp(m_definition->m_maxComboSteps, 1, EnemyCharacterBaseTuning::maxComboSteps))
 		{
 			m_nextActionId = SelectComboBranch(*action, m_bActionHit, m_bActionBlocked);
 
 			//今の高さや距離で使える続きだけを抽選する。
-			if (m_bActionHit && !m_bActionBlocked && !action->m_hitChoices.IsEmpty())
+			if(m_bActionHit && !m_bActionBlocked && !action->m_hitChoices.IsEmpty())
 			{
 
 				//今使える追撃の候補。
 				TArray<FName> choices;
 				for (const FName next : action->m_hitChoices)
 				{
-					if (FindComboAction(next) != INDEX_NONE) { choices.AddUnique(next); }
+					if(FindComboAction(next) != INDEX_NONE) { choices.AddUnique(next); }
 				}
-				if (!choices.IsEmpty())
+				if(!choices.IsEmpty())
 				{
 					m_nextActionId = choices[FMath::RandRange(0, choices.Num() - 1)];
 				}
@@ -1005,39 +983,39 @@ void AEnemyCharacterBase::FinishAction(bool _cancelled)
 		}
 
 		//最終段で打ち上げた時も、相手が浮いた場合だけ空中の締めを一度許す。
-		if (!_cancelled && !dodged && m_definition && action->m_launch && m_bActionHit && !m_bActionBlocked && m_nextActionId.IsNone() && m_comboSteps == FMath::Clamp(m_definition->m_maxComboSteps, 1, EnemyCharacterBaseTuning::maxComboSteps))
+		if(!_cancelled && !dodged && m_definition && action->m_launch && m_bActionHit && !m_bActionBlocked && m_nextActionId.IsNone() && m_comboSteps == FMath::Clamp(m_definition->m_maxComboSteps, 1, EnemyCharacterBaseTuning::maxComboSteps))
 		{
 			const int32 finish = FindComboAction(action->m_hitNextId);
-			if (finish != INDEX_NONE && m_definition->m_actions[finish].m_targetAir && m_definition->m_actions[finish].m_airOnly)
+			if(finish != INDEX_NONE && m_definition->m_actions[finish].m_targetAir && m_definition->m_actions[finish].m_airOnly)
 			{
 				m_nextActionId = action->m_hitNextId;
 			}
 		}
 
-		if (FindComboAction(m_nextActionId) == INDEX_NONE) { m_nextActionId = NAME_None; }
+		if(FindComboAction(m_nextActionId) == INDEX_NONE) { m_nextActionId = NAME_None; }
 
 		m_readyTime = GetWorld()->GetTimeSeconds() + (m_nextActionId.IsNone() ? FMath::Max(EnemyCharacterBaseTuning::minRecovery, action->m_recovery) : FMath::Max(0.f, action->m_comboGap));
 	}
 
-	if (action && action->m_airOnly && m_nextActionId.IsNone()) { m_combat->EndLift(); }
+	if(action && action->m_airOnly && m_nextActionId.IsNone()) { m_combat->EndLift(); }
 
-	if (m_nextActionId.IsNone()) { m_comboSteps = 0; }
+	if(m_nextActionId.IsNone()) { m_comboSteps = 0; }
 
-	if (action)
+	if(action)
 	{
 		m_abilitySystemComponent->RemoveLooseGameplayTags(action->m_activeTags, 1, EGameplayTagReplicationState::TagOnly);
 	}
 
 	m_activeIndex = INDEX_NONE;
 
-	if (!_cancelled) { m_defense->AttackFinished(); }
+	if(!_cancelled) { m_defense->AttackFinished(); }
 
 	m_combat->ResetWindows();
 	m_abilitySystemComponent->SetLooseGameplayTagCount(CombatTags::StateActing, 0);
 	m_actionSuccess = !_cancelled;
 	OnActionEnded();
 
-	if (!_cancelled && action && action->m_damage > 0.f && m_nextActionId.IsNone())
+	if(!_cancelled && action && action->m_damage > 0.f && m_nextActionId.IsNone())
 	{
 		OnAttackFinished();
 	}
@@ -1050,8 +1028,8 @@ void AEnemyCharacterBase::CancelAction()
 
 	//敵の今の行動だけを終了し、他の能力は残す。
 	const auto* actionSpec = m_abilitySystemComponent->FindAbilitySpecFromClass(UActionAbility::StaticClass());
-	if (actionSpec) { m_abilitySystemComponent->CancelAbilityHandle(actionSpec->Handle); }
-	if (IsActing()) { FinishAction(true); }
+	if(actionSpec) { m_abilitySystemComponent->CancelAbilityHandle(actionSpec->Handle); }
+	if(IsActing()) { FinishAction(true); }
 
 	m_nextActionId = NAME_None;
 	m_comboSteps = 0;
@@ -1062,7 +1040,8 @@ void AEnemyCharacterBase::CancelAction()
 void AEnemyCharacterBase::ResetEncounter()
 {
 	m_attacksSinceCombo = 0;
-	if (!HasAuthority()) { return; }
+	if(!HasAuthority()) { return; }
+
 	CancelAction();
 	StopAnimMontage();
 	m_actionCooldowns.Empty();
@@ -1079,9 +1058,9 @@ void AEnemyCharacterBase::ResetEncounter()
 	GetCharacterMovement()->SetDefaultMovementMode();
 	SetState(EEnemyState::Alive);
 	SetHealthPool(m_definition ? m_definition->m_initialHealth : EnemyCharacterBaseTuning::baseHealth);
-	if (AAIController* aiController = Cast<AAIController>(GetController()))
+	if(AAIController* aiController = Cast<AAIController>(GetController()))
 	{
-		if (UBrainComponent* brain = aiController->GetBrainComponent())
+		if(UBrainComponent* brain = aiController->GetBrainComponent())
 		{
 			brain->RestartLogic();
 		}
@@ -1091,7 +1070,7 @@ void AEnemyCharacterBase::ResetEncounter()
 //終了時にタイマーや登録を解除する。
 void AEnemyCharacterBase::EndPlay(const EEndPlayReason::Type _reason)
 {
-	if (GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.IsBoundToObject(this))
+	if(GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.IsBoundToObject(this))
 	{
 		GetCharacterMovement()->ProcessRootMotionPostConvertToWorld.Unbind();
 	}
@@ -1111,7 +1090,7 @@ void AEnemyCharacterBase::SetAttackAim(bool _enabled, float _range)
 FTransform AEnemyCharacterBase::AimAttackMove(
 	const FTransform& _move, UCharacterMovementComponent* _movement, float _delta)
 {
-	if (!m_aimMove || !IsActing() || !IsValid(m_combatTarget)) { return _move; }
+	if(!m_aimMove || !IsActing() || !IsValid(m_combatTarget)) { return _move; }
 
 	//相手に近づきすぎない範囲だけ進む。
 	const FVector toward = m_combatTarget->GetActorLocation() - GetActorLocation();
@@ -1144,16 +1123,14 @@ bool AEnemyCharacterBase::CanEvade(const FEnemyActionData& _action) const
 FVector AEnemyCharacterBase::FindEvadePath(const FEnemyActionData& _action) const
 {
 	const FVector dir = EvadeDirection(_action);
-	if (HasEvadePath(_action, dir)) { return dir; }
-	if (!m_findRetreatAngle || !FMath::IsNearlyEqual(FMath::Abs(_action.m_evadeAngle), 180.f))
-	{
-		return FVector::ZeroVector;
-	}
+	if(HasEvadePath(_action, dir)) { return dir; }
+	if(!m_findRetreatAngle || !FMath::IsNearlyEqual(FMath::Abs(_action.m_evadeAngle), EnemyCharacterBaseLimits::backAngle)) { return FVector::ZeroVector; }
+
 	//真後ろを基準に、BPの順番で回避できる方向を調べる。
 	for (const float offset : m_retreatAngles)
 	{
 		const FVector side = dir.RotateAngleAxis(offset, FVector::UpVector);
-		if (HasEvadePath(_action, side)) { return side; }
+		if(HasEvadePath(_action, side)) { return side; }
 	}
 	return FVector::ZeroVector;
 }
@@ -1163,10 +1140,7 @@ bool AEnemyCharacterBase::HasEvadePath(const FEnemyActionData& _action, FVector 
 {
 	//歩ける場所を調べる機能。
 	auto* nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	if (!nav || !_action.m_montage || !GetCharacterMovement()->IsMovingOnGround())
-	{
-		return false;
-	}
+	if(!nav || !_action.m_montage || !GetCharacterMovement()->IsMovingOnGround()) { return false; }
 
 	//調べ始める位置。
 	const FVector start = GetActorLocation();
@@ -1186,11 +1160,11 @@ bool AEnemyCharacterBase::HasEvadePath(const FEnemyActionData& _action, FVector 
 		//退避の経路を等間隔に調べる。
 		const float fraction = float(i) / EnemyCharacterBaseTuning::pathSteps;
 		const FVector sample = FVector(start.X, start.Y, feet) + delta * fraction;
-		if (!nav->ProjectPointToNavigation(sample, floor, searchArea)) { return false; }
+		if(!nav->ProjectPointToNavigation(sample, floor, searchArea)) { return false; }
 
 		//歩いて越えられない高さなら、この方向を候補から外す。
 		const float stepHeight = FMath::Abs(floor.Location.Z - feet);
-		if (stepHeight > GetCharacterMovement()->MaxStepHeight) { return false; }
+		if(stepHeight > GetCharacterMovement()->MaxStepHeight) { return false; }
 	}
 
 	//ぶつかった場所の情報。

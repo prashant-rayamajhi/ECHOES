@@ -8,5 +8,5 @@ void UShieldPullNotify::Notify(USkeletalMeshComponent* _mesh, UAnimSequenceBase*
 {
 	Super::Notify(_mesh, _animation, _reference);
 	auto* minion = _mesh ? Cast<AMinionEnemyCharacter>(_mesh->GetOwner()) : nullptr;
-	if (minion && _mesh == minion->GetMesh()) { minion->ReleaseShieldPull(); }
+	if(minion && _mesh == minion->GetMesh()) { minion->ReleaseShieldPull(); }
 }

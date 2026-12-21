@@ -21,10 +21,10 @@ public:
 	virtual void BeginPlay() override;
 
 	//攻撃判定が開いた手だけ斬撃を描く。
-	void StartHand(bool left);
+	void StartHand(bool _left);
 
 	//攻撃判定が閉じた手だけ斬撃を消す。
-	void EndHand(bool left);
+	void EndHand(bool _left);
 
 	//一振りの表示を終える。
 	void Stop();
@@ -72,14 +72,19 @@ private:
 	struct FTrail;
 
 	//表示中の線を消す。
-	void ClearTrail(FTrail& hand);
+	void ClearTrail(FTrail& _hand);
 
 	//通知中に実際に通った刃の根元と先端を記録する。
 	struct FBladePose
 	{
 		//この瞬間の刃の根元と先端。
-		FVector base, tip;
-		double time;
+		FVector m_base;
+
+		//記録した時点での切っ先。
+		FVector m_tip;
+
+		//刃の位置を記録した時刻。
+		double m_time;
 	};
 
 	//一振りの時間と軌道を、左右の手で別々に持つ。
@@ -107,15 +112,17 @@ private:
 		TWeakObjectPtr<UNiagaraComponent> m_fx;
 	};
 
+private:
 	//右手と左手の表示状態。
 	FTrail m_hands[2];
 
+private:
 	//通知中の刃の位置を追う。
-	void UpdateHand(FTrail& hand, float _delta);
+	void UpdateHand(FTrail& _hand, float _delta);
 
 	//刃が通った範囲を描く。
-	void UpdateSweep(FTrail& hand, FVector _base, FVector _tip);
+	void UpdateSweep(FTrail& _hand, FVector _base, FVector _tip);
 
 	//片方の斬撃を片付ける。
-	void CloseHand(FTrail& hand);
+	void CloseHand(FTrail& _hand);
 };
