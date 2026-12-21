@@ -1,4 +1,6 @@
 #include "Enemy/Boss/BossShadow.h"
+#include "Enemy/Combat/EnemyBomb.h"
+#include "Components/SphereComponent.h"
 #include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Core/EnemyData.h"
 #include "Animation/AnimMontage.h"
@@ -19,6 +21,12 @@
 #include "Components/CapsuleComponent.h"
 #include "Ghost/GhostCharacter/GhostCharacter.h"
 #include "EngineUtils.h"
+
+namespace BossShadowTuning
+{
+	//立ち止まっているとみなす速さ。
+	constexpr float stopSpeed = 12.f;
+}
 
 //オーラの素材や位置はBPから設定する。
 ABossShadow::ABossShadow()
@@ -80,6 +88,15 @@ void ABossShadow::PostInitializeComponents()
 void ABossShadow::BeginPlay()
 {
 	Super::BeginPlay();
+
+	//発射後に呼ばれた影も、飛行中の味方の弾を通す。
+	for (TActorIterator<AEnemyBomb> shot(GetWorld()); shot; ++shot)
+	{
+		if (!m_summoner.IsValid() || !shot->m_directShot) { continue; }
+		auto* source = shot->GetOwner();
+		if (auto* shadow = Cast<ABossShadow>(source)) { source = shadow->m_summoner.Get(); }
+		if (source == m_summoner.Get()) { shot->m_collision->IgnoreActorWhenMoving(this, true); }
+	}
 	if (m_audio) { m_audio->Play(EEnemySound::Spawn, GetActorLocation()); }
 
 	//開始時の登録でTickが戻っても、本体用の抜刀と召喚を動かさない。
@@ -124,6 +141,14 @@ bool ABossShadow::IsRepositioning() const
 //本体のフェーズ2の攻撃を抽選候補にする。
 bool ABossShadow::IsActionAllowed(const FEnemyActionData& _action) const
 {
+	//本体と体が重なる間は攻撃を始めず、少し離れてから連携する。
+	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
+	if (boss && boss->IsActing() && _action.m_damage > 0.f && !IsActing())
+	{
+		const float bodySpace = boss->GetCapsuleComponent()->GetScaledCapsuleRadius()
+			+ GetCapsuleComponent()->GetScaledCapsuleRadius();
+		if (GetSquaredDistanceTo(boss) < FMath::Square(bodySpace)) { return false; }
+	}
 	const auto* data = GetBossData();
 	if (m_join && m_actionSerial == 0 && !m_joinAction.IsNone() && _action.m_actionId != m_joinAction)
 	{
@@ -258,6 +283,20 @@ void ABossShadow::RelayStrike(FName _action)
 	m_strikeEnd = GetWorld()->GetTimeSeconds() + 1.f;
 }
 
+//出現や攻撃の間は待ち、相手まで動けない時だけ消える。
+void ABossShadow::CheckStall(const AActor& _target, float _delta)
+{
+	const float dist = FVector::Dist2D(GetActorLocation(), _target.GetActorLocation());
+	const bool still = GetVelocity().SizeSquared2D() < FMath::Square(BossShadowTuning::stopSpeed);
+	if (IsActing() || IsRepositioning() || dist <= GetMeleeDistance() || !still)
+	{
+		m_stallTime = 0.f;
+		return;
+	}
+	m_stallTime += _delta;
+	if (m_stallTime >= m_stallLimit) { FadeOut(); }
+}
+
 //寿命と対象の消滅を確認して見た目を薄くする。
 void ABossShadow::Tick(float _delta)
 {
@@ -284,11 +323,17 @@ void ABossShadow::Tick(float _delta)
 		if (m_join && (m_joinDone || m_age >= m_joinLimit)) { FadeOut(); }
 	}
 
-	//同じ相手への新しい攻撃は、本体の振り終わりに続ける。
+	//同じ技で何度も待ち直さず、別の相手へ向かう影は止めない。
 	auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
-	if (HasAuthority() && !m_fading && !IsActing() && boss && boss->m_combatTarget == m_combatTarget && m_strikeEnd == 0. && boss->m_combat && (boss->m_combat->IsHitWindowOpen() || boss->m_summon->CanCover(*this)))
+	const bool sameTarget = boss && IsValid(m_combatTarget) && boss->m_combatTarget == m_combatTarget;
+	const bool canFollow = sameTarget && boss->m_actionSerial != m_followSerial && boss->m_combat;
+	if (HasAuthority() && !m_fading && !IsActing() && canFollow && m_strikeEnd == 0.)
 	{
-		m_followTime = GetWorld()->GetTimeSeconds() + FMath::Max(0.f, m_followGap);
+		if (boss->m_combat->IsHitWindowOpen() || boss->m_summon->CanCover(*this))
+		{
+			m_followSerial = boss->m_actionSerial;
+			m_followTime = GetWorld()->GetTimeSeconds() + FMath::Max(0.f, m_followGap);
+		}
 	}
 	if (HasAuthority() && m_strikeEnd > 0.)
 	{
@@ -305,8 +350,9 @@ void ABossShadow::Tick(float _delta)
 	if (HasAuthority() && !m_fading)
 	{
 		//挑発を受けた影は、担当の分身が消えても挑発が続く間は残る。
-		const bool hasTarget = m_targeting->GetTauntTarget() || m_targeting->SelectTarget();
-		if (m_age >= m_life || !hasTarget) { FadeOut(); }
+		auto* target = m_targeting->SelectTarget();
+		if (m_age >= m_life || !target) { FadeOut(); }
+		else { CheckStall(*target, _delta); }
 	}
 	if (m_fading)
 	{

@@ -17,6 +17,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Aura")
 	TObjectPtr<UMaterialInterface> m_material;
 
+	//根元から刀身を作る時だけ有効にする。
+	UPROPERTY(EditAnywhere, Category = "Aura")
+	bool m_formBlade = false;
+
 	//刃の周りに漂う煙。
 	UPROPERTY(EditAnywhere, Category = "Aura")
 	TObjectPtr<UNiagaraSystem> m_mist;

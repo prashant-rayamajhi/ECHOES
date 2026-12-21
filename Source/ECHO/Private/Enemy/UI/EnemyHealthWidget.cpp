@@ -14,8 +14,9 @@ void UEnemyHealthWidget::SetEnemy(AEnemyCharacterBase* _enemy)
 	m_openAge = 0.f;
 	if (Cast<ABossEnemyCharacter>(_enemy) && !m_postureMode && m_openTime > 0.f)
 	{
-		//文字と必殺技ゲージは元の形に保つ。
-		for (FName name : { FName("Image_0"), FName("m_healthBar"), FName("m_trailBar"), FName("HitFlash"), m_phaseGlowName })
+		//枠・体力・体勢・必殺技を一緒に中央から開く。
+		for (FName name : { FName("Image_0"), FName("m_healthBar"), FName("m_trailBar"),
+			FName("PostureBar"), FName("UltimateBar"), FName("HitFlash"), FName("Image_1"), m_phaseGlowName })
 		{
 			auto* part = GetWidgetFromName(name);
 			if (!part) { continue; }
@@ -25,6 +26,11 @@ void UEnemyHealthWidget::SetEnemy(AEnemyCharacterBase* _enemy)
 		}
 	}
 	m_enemy = _enemy;
+	m_postureBar = Cast<UProgressBar>(GetWidgetFromName(TEXT("PostureBar")));
+	m_postureShown = 1.f;
+	m_breakGlow = m_postureBar ? Cast<UImage>(GetWidgetFromName(TEXT("Image_1"))) : nullptr;
+	m_breakFlashLeft = 0.f;
+	if (m_breakGlow) { m_breakGlow->SetRenderOpacity(0.f); }
 	m_lastCharge = -1.f;
 	m_phaseGlow = Cast<UImage>(GetWidgetFromName(m_phaseGlowName));
 	if (m_phaseGlow) { m_phaseGlow->SetVisibility(ESlateVisibility::Hidden); }
@@ -67,17 +73,29 @@ void UEnemyHealthWidget::NativeTick(const FGeometry& _shape, float _delta)
 	}
 
 	//今の体力とガード状態を確認する。
-	const auto* posture = m_postureMode ? enemy->FindComponentByClass<UBossPosture>() : nullptr;
-	const float health = posture ? posture->m_value : enemy->GetHealth();
+	const auto* posture = (m_postureMode || m_postureBar) ? enemy->FindComponentByClass<UBossPosture>() : nullptr;
+	const float health = m_postureMode && posture ? posture->m_value : enemy->GetHealth();
 
 	//体力の上限。
-	const float maxHealth = posture ? posture->m_max : enemy->GetMaxHealth();
+	const float maxHealth = m_postureMode && posture ? posture->m_max : enemy->GetMaxHealth();
 
 	//バーに使う0から1の体力割合。
 	const float ratio = maxHealth > 0.f ? FMath::Clamp(health / maxHealth, 0.f, 1.f) : 0.f;
 
 	//ガードが崩れているか。
 	const bool broken = enemy->m_defense && enemy->m_defense->m_bGuardBroken;
+
+	if (m_postureBar && posture)
+	{
+		//崩れた時は空にし、その後の回復もゲージで見せる。
+		float target = 0.f;
+		if (!broken && posture->m_max > 0.f)
+		{
+			target = FMath::Clamp(posture->m_value / posture->m_max, 0.f, 1.f);
+		}
+		m_postureShown = FMath::FInterpTo(m_postureShown, target, _delta, m_postureSpeed);
+		m_postureBar->SetPercent(m_postureShown);
+	}
 
 	//体力が減った時だけダメージ演出を始める。
 	if (health < m_lastHealth)
@@ -94,6 +112,14 @@ void UEnemyHealthWidget::NativeTick(const FGeometry& _shape, float _delta)
 	//ガード崩れの開始と終了を表示へ伝える。
 	if (broken && !m_wasBroken && m_breakAnim) { PlayAnimation(m_breakAnim, 0.f, 0); }
 	if (!broken && m_wasBroken && m_breakAnim) { StopAnimation(m_breakAnim); }
+	if (m_breakGlow && m_breakFlashTime > 0.f)
+	{
+		//体勢が崩れた瞬間にだけ、ゲージの溝を金色に光らせる。
+		if (broken && !m_wasBroken) { m_breakFlashLeft = m_breakFlashTime; }
+		const float glow = m_breakFlashLeft / m_breakFlashTime;
+		m_breakGlow->SetRenderOpacity(glow * glow);
+		m_breakFlashLeft = FMath::Max(0.f, m_breakFlashLeft - _delta);
+	}
 	m_wasBroken = broken;
 	m_lastHealth = health;
 
@@ -123,8 +149,21 @@ void UEnemyHealthWidget::NativeTick(const FGeometry& _shape, float _delta)
 	if (rising && !m_wasRising && !m_postureMode) { m_shown = 0.f; }
 	m_wasRising = rising;
 
-	//回復は徐々に表示し、体勢の全回復と被弾はすぐ反映する。
-	m_shown = (m_postureMode && ratio >= 1.f) || ratio < m_shown ? ratio : FMath::FInterpConstantTo(m_shown, ratio, _delta, m_fillSpeed);
+	//崩れている間は、体勢が空のままに見えるようにする。
+	if (m_postureMode && broken)
+	{
+		m_shown = m_dropSpeed > 0.f ? FMath::FInterpTo(m_shown, 0.f, _delta, m_dropSpeed) : 0.f;
+	}
+	else if (ratio < m_shown)
+	{
+		//減ったHPの表示をBPで決めた速さで追いつかせる。
+		m_shown = m_dropSpeed > 0.f ? FMath::FInterpTo(m_shown, ratio, _delta, m_dropSpeed) : ratio;
+	}
+	else
+	{
+		//立ち直った後は、体勢が戻る様子を見せる。
+		m_shown = FMath::FInterpConstantTo(m_shown, ratio, _delta, m_fillSpeed);
+	}
 	if (m_healthBar) { m_healthBar->SetPercent(m_shown); }
 	if (m_trailBar)
 	{
@@ -164,7 +203,7 @@ void UEnemyHealthWidget::NativeTick(const FGeometry& _shape, float _delta)
 	}
 
 	//ガードが崩れた間だけ文字を出す。
-	if (m_breakText)
+	if (m_breakText && !m_breakGlow)
 	{
 		m_breakText->SetVisibility(broken ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}

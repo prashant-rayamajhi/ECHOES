@@ -18,14 +18,14 @@
 | 使用エンジン | Unreal Engine 5.7 |
 | 使用言語・環境 | C++、Blueprint、Visual Studio、Windows |
 | 主な技術 | Behavior Tree、Blackboard、GAS、AnimMontage、AnimNotify、Navigation、UMG、Niagara |
-| 公開内容 | 敵担当部分のC++ソース99ファイル、設計・BP設定資料、Windows Shipping版 |
-| 公開ソースの更新日 | 2026年12月3日 |
+| 公開内容 | 敵担当部分のC++ソース106ファイル、設計・BP設定資料、Windows Shipping版 |
+| 公開ソースの更新日 | 2026年12月21日 |
 
 ## 今回の公開範囲
 
 敵担当のソースと資料を公開しています。プレイヤー・分身本体・イベント・共通GASのソース、編集用Contentは含めていません。BPで設定する箇所は資料で説明しています。
 
-2026年12月3日に、元プロジェクトの `958ab27c` と、その後ローカルに保存した敵の変更を反映しました。Windows配布版のビルド記録は[11月12日の更新記録](docs/Update_20261112.md)を参照してください。
+2026年12月21日に、元プロジェクトの `50818a28` と、その後ローカルに保存した敵の変更を反映しました。Windows配布版のビルド記録は[11月12日の更新記録](docs/Update_20261112.md)を参照してください。
 
 GitHubの「Code → Download ZIP」は閲覧用ソースです。ゲーム実行ファイルや、単体でビルドできる完全なUEプロジェクトではありません。
 
@@ -57,6 +57,12 @@ GitHubの「Code → Download ZIP」は閲覧用ソースです。ゲーム実�
 実装や調査、資料の整理にはAI支援も使用しています。面談では、コードの役割、採用理由、確認できた範囲と残る課題を分けて説明します。
 
 ## 今回の更新
+
+- **ボスの大技**　剣の正面にいる相手と、地面を走る衝撃が届く相手を別々に判定します。両方に当たった場合はダメージを合算して一度だけ渡し、被弾直後の無敵時間で片方が消えるのを防ぎます。[斬撃と衝撃波の判定](Source/ECHO/Private/Enemy/Animation/BossExcaliburHit.cpp)
+- **ボスの登場演出**　鎧の出現をシーケンサーに合わせ、刀は柄から切っ先に向けて煙と火の粉を伴って現れます。演出を飛ばした場合も戦闘用の材質に戻します。[鎧](Source/ECHO/Private/Enemy/Boss/BossIntroShade.cpp)・[刀](Source/ECHO/Private/Enemy/Boss/BossIntroBlade.cpp)
+- **盾を持つ敵**　盾はアニメーションで前後に動くため、ポーズが決まった後に盾とプレイヤーの重なりを調べて間隔を調整します。[盾の接触処理](Source/ECHO/Private/Enemy/Minion/MinionShieldBody.cpp)
+
+### その他の戦闘処理
 
 - **分身の挑発と反撃**　敵は攻撃中の相手を維持し、次の対象選択で挑発した分身を優先します。プレイヤー本人が挑発中の敵に攻撃を当てると、その敵に本人への反撃時間が生まれます。[対象選択の処理](Source/ECHO/Private/Enemy/AI/EnemyTargeting.cpp)
 - **飛行雑魚敵の間合い**　床と壁を調べながら高度を保ち、射撃距離に合わせて前後・左右へ動きます。高さや射程は敵ごとにBPで設定できます。[飛行処理](Source/ECHO/Private/Enemy/Minion/FlyingMinion.cpp)

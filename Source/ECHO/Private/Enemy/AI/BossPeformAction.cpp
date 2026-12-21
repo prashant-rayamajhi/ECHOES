@@ -20,6 +20,7 @@
 #include "Components/SkeletalMeshComponent.h"
 
 #include "Enemy/Minion/MinionFormation.h"
+#include "Enemy/Minion/MinionCombatDirector.h"
 #include "Enemy/Minion/MinionEnemyCharacter.h"
 #include "Enemy/Boss/BossEnemyCharacter.h"
 #include "Enemy/Boss/BossShadowSummon.h"
@@ -181,6 +182,13 @@ bool UBossPeformAction::StartAttack(UBehaviorTreeComponent& _ownerComp)
 	auto* enemy = ai ? Cast<AEnemyCharacterBase>(ai->GetPawn()) : nullptr;
 	if (!enemy || !IsValid(enemy->m_combatTarget)) { return false; }
 
+	//順番を取った後に仲間が移動した場合も、同じ場所から斬り込まない。
+	if (const auto* formation = enemy->FindComponentByClass<UMinionFormation>())
+	{
+		const auto* director = enemy->GetWorld()->GetSubsystem<UMinionCombatDirector>();
+		if (director && !director->HasAttackRoom(*formation, *enemy->m_combatTarget)) { return false; }
+	}
+
 	//固定砲台以外は、剣が届く間合いに入ってから攻撃する。
 	if (!enemy->m_stationary)
 	{
@@ -231,7 +239,8 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 
 	//相手までの距離。
 	const float distance = FVector::Dist2D(start, target->GetActorLocation());
-	if (!ai || !ai->LineOfSightTo(target) || distance <= FMath::Max(m_attackDist, m_rushMin) || distance > m_rushRange)
+	const float stop = GetRushStop(*_enemy, _rush);
+	if (!ai || !ai->LineOfSightTo(target) || distance <= FMath::Max(stop, m_rushMin) || distance > m_rushRange)
 	{
 		return false;
 	}
@@ -321,7 +330,7 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 
 	//移動する距離。
 	const float travel = speed * ramp + .5f * accel * ramp * ramp + m_rushSpeed * (travelTime - ramp);
-	if (path->GetPathLength() > travel + FMath::Max(0.f, m_attackDist - BossPeformActionTuning::reachMargin))
+	if (path->GetPathLength() > travel + FMath::Max(0.f, stop - BossPeformActionTuning::reachMargin))
 	{
 		return false;
 	}
@@ -330,11 +339,18 @@ bool UBossPeformAction::CanCatch(AEnemyCharacterBase* _enemy, FName _rush, float
 	const float closing = _enemy->GetCharacterMovement()->MaxWalkSpeed - escapeSpeed;
 
 	//通常移動で近づく時間。
-	const float walkTime = closing > 1.f ? (distance - m_attackDist) / closing : BIG_NUMBER;
+	const float walkTime = closing > 1.f ? (distance - stop) / closing : BIG_NUMBER;
 
 	//突進で近づく時間。
-	const float dashTime = _moveStart + FMath::Max(0.f, path->GetPathLength() - m_attackDist) / m_rushSpeed + BossPeformActionTuning::dashDelay;
+	const float dashTime = _moveStart + FMath::Max(0.f, path->GetPathLength() - stop) / m_rushSpeed + BossPeformActionTuning::dashDelay;
 	return walkTime - dashTime >= m_minGain;
+}
+
+//技ごとに剣が届く停止距離を返す。
+float UBossPeformAction::GetRushStop(const AEnemyCharacterBase& _enemy, FName _rush) const
+{
+	if (_rush == m_dualRush && m_dualStopDist > 0.f) { return m_dualStopDist; }
+	return FMath::Max(m_attackDist, _enemy.GetMeleeDistance());
 }
 
 //突進で相手に届くか調べて開始する。
@@ -354,6 +370,10 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 	if (!enemy || enemy->GetWorld()->GetTimeSeconds() < m_nextCheck) { return false; }
 	m_nextCheck = enemy->GetWorld()->GetTimeSeconds() + BossPeformActionTuning::checkDelay;
 	const FName rush = enemy->m_combat->HasTwoSwords() && !m_dualRush.IsNone() ? m_dualRush : m_rushAction;
+
+	//攻撃開始で速度が消える前に、追跡でついた前向きの勢いを覚える。
+	auto* move = enemy->GetCharacterMovement();
+	const FVector entryVelocity = move->Velocity;
 	if (!CanCatch(enemy, rush, hitEnd, moveStart) || !enemy->RequestAction(rush))
 	{
 		return false;
@@ -361,9 +381,9 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 	m_fast = true;
 	m_serial = enemy->m_actionSerial;
 
-	//移動を管理する部品。
-	auto* move = enemy->GetCharacterMovement();
-	move->MaxWalkSpeed = m_rushSpeed;
+	//踏み切りのフレームから相手へ向かい、次の区間で加速する。
+	const float limit = moveStart > 0.f ? FMath::Clamp(m_startSpeed, 0.f, m_rushSpeed) : m_rushSpeed;
+	move->MaxWalkSpeed = limit;
 	move->MaxAcceleration = FMath::Max(m_oldAccel, m_rushSpeed * BossPeformActionTuning::dashAccel);
 	m_hitEnd = enemy->GetWorld()->GetTimeSeconds() + hitEnd;
 	m_moveStart = enemy->GetWorld()->GetTimeSeconds() + moveStart;
@@ -371,8 +391,18 @@ bool UBossPeformAction::TryDash(UBehaviorTreeComponent& _ownerComp)
 	//使用する行動の設定。
 	const auto* action = enemy->GetActiveAction();
 	m_deadline = enemy->GetWorld()->GetTimeSeconds() + enemy->GetActionTimeout(*action);
-	ai->StopMovement();
-	move->StopMovementImmediately();
+
+	//経路が取れたときだけ、間合いを守りながら前進の勢いを戻す。
+	const float stop = GetRushStop(*enemy, rush);
+	if (MoveToRange(ai, enemy, stop) == EPathFollowingRequestResult::RequestSuccessful)
+	{
+		const FVector toward = enemy->m_combatTarget->GetActorLocation() - enemy->GetActorLocation();
+		const FVector forward = toward.GetSafeNormal2D();
+		const float remaining = FMath::Max(0.f, toward.Size2D() - stop);
+		const float safeSpeed = FMath::Min(limit, remaining / BossPeformActionTuning::minStepTime);
+		const float forwardSpeed = FVector::DotProduct(entryVelocity, forward);
+		move->Velocity = forward * FMath::Clamp(forwardSpeed, 0.f, safeSpeed);
+	}
 	return true;
 }
 
@@ -544,7 +574,8 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 			}
 
 			//移動を止める距離。
-			const float stop = FMath::Max(m_attackDist, enemy->GetMeleeDistance());
+			const auto* action = enemy->GetActiveAction();
+			const float stop = GetRushStop(*enemy, action ? action->m_actionId : NAME_None);
 
 			//移動を管理する部品。
 			auto* move = enemy->GetCharacterMovement();
@@ -564,7 +595,7 @@ void UBossPeformAction::TickTask(UBehaviorTreeComponent& _ownerComp, uint8* _nod
 			}
 			else if (ai->GetMoveStatus() != EPathFollowingStatus::Moving)
 			{
-				MoveToRange(ai, enemy, FMath::Max(m_attackDist, enemy->GetMeleeDistance()));
+				MoveToRange(ai, enemy, stop);
 			}
 			return;
 		}

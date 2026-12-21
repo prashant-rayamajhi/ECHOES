@@ -1,4 +1,5 @@
 #include "Enemy/Animation/EnemySoundNotify.h"
+#include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"

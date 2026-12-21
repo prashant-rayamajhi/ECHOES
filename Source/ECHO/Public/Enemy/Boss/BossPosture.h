@@ -72,6 +72,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture", meta = (ClampMin = "0.1"))
     float m_breakTime = 2.f;
 
+    //短くひるむ体勢の割合。0なら使わない。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture", meta = (ClampMin = "0", ClampMax = "1"))
+    float m_flinchRatio = 0.f;
+
+    //短くひるむ時に再生するモンタージュ。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture")
+    TObjectPtr<UAnimMontage> m_flinchMontage;
+
+    //モンタージュ終了まで含めたひるみ時間の下限。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Posture", meta = (ClampMin = "0"))
+    float m_flinchTime = 0.35f;
+
     //現在の体勢。
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Boss|Posture")
     float m_value = 100.f;
@@ -82,4 +94,7 @@ private:
 
     //前回ガードが崩れていたか。
     bool m_wasBroken = false;
+
+    //一度ひるんだら体勢が回復するまで再生しない。
+    bool m_flinched = false;
 };

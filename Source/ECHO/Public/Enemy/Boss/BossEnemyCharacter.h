@@ -13,6 +13,31 @@ class UBossPosture;
 class UEnemyAfterimageTrail;
 class UBossShadowSummon;
 class UBossCrowd;
+class UNiagaraSystem;
+class UNiagaraComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+
+//登場で一時的に差し替えた鎧のマテリアル。
+USTRUCT()
+struct FBossIntroMaterial
+{
+    GENERATED_BODY()
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<USkeletalMeshComponent> m_mesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInterface> m_original;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> m_reveal;
+
+    //重ね描きは INDEX_NONE で記録する。
+    int32 m_slot = INDEX_NONE;
+};
 
 //状態の変化をBPや他の処理へ知らせる通知を用意する。
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBossLifeEvent, EBossPhase, lifePhase);
@@ -31,6 +56,64 @@ public:
     //演出の終了またはスキップ後に戦闘を始める。
     UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
     void EndIntro();
+
+    //シーケンサーのキーで右手の刀を出す。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroSwordVisible, Category = "Boss|Intro")
+    bool IntroSwordVisible = false;
+
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroSwordVisible(bool _visible);
+
+    //柄から切っ先まで、刀ができた割合。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroSwordReveal, Category = "Boss|Intro")
+    float IntroSwordReveal = 1.f;
+
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroSwordReveal(float _progress);
+
+    //抜刀中に使う刀のマテリアル。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
+    TObjectPtr<UMaterialInterface> m_introBladeMaterial;
+
+    //刀の生成位置で再生する煙と赤い粒子。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
+    TObjectPtr<UNiagaraSystem> m_introBladeSmoke;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword")
+    TObjectPtr<UNiagaraSystem> m_introBladeEmbers;
+
+    //刀の太さに合わせたエフェクトの大きさ。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword", meta = (ClampMin = "0"))
+    float m_introBladeFxScale = .14f;
+
+    //攻撃判定の根元ソケットから、柄尻までの距離。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro|Sword", meta = (ClampMin = "0", Units = "cm"))
+    float m_introBladeHiltOffset = 18.f;
+
+    //シーケンサーのキーに合わせて鎧の模様を出す。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Interp, BlueprintSetter=SetIntroArmorReveal, Category = "Boss|Intro")
+    float IntroArmorReveal = 1.f;
+
+    UFUNCTION(BlueprintCallable, Category = "Boss|Intro")
+    void SetIntroArmorReveal(float _progress);
+
+    bool IsInIntro() const { return m_intro; }
+
+    //登場時に足元へ出すエフェクト。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro")
+    TObjectPtr<UNiagaraSystem> m_introEffect;
+
+    //足元のエフェクトの大きさ。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro", meta = (ClampMin = "0"))
+    float m_introEffectScale = 1.f;
+
+    //足元から鎧が形になる時のマテリアル。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro")
+    TObjectPtr<UMaterialInterface> m_introShade;
+
+    //ボスが見え始めてから鎧が完成するまでの秒数。
+    UPROPERTY(EditDefaultsOnly, Category = "Boss|Intro", meta = (ClampMin = "0", Units = "s"))
+    float m_introShadeTime = 0.f;
 
     //包囲された時だけ、通常攻撃後の待ち時間を切り上げる。
     bool RequestCrowdPush(FName _action);
@@ -139,6 +222,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Health", meta = (ClampMin = "0.1", ClampMax = "2"))
     float m_takenScale = 1.f;
 
+    //体勢が崩れている間に受けるダメージの倍率。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Health", meta = (ClampMin = "1", ClampMax = "2"))
+    float m_brokenDamageScale = 1.f;
+
     //フェーズ2で攻撃を振る速さ。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Boss|Combat", meta = (ClampMin = "1", ClampMax = "1.5"))
     float m_phaseAttackRate = 1.08f;
@@ -221,6 +308,44 @@ protected:
 private:
     //登場演出の終了待ちか。
     bool m_intro = false;
+
+    //刀の生成が終わるまで預かる表示設定。
+    TWeakObjectPtr<UStaticMeshComponent> m_introBlade;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> m_introBladeInstance;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UMaterialInterface>> m_introBladeSlots;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UNiagaraComponent>> m_introBladeFx;
+    FVector m_introBladeStart;
+    FVector m_introBladeEnd;
+
+    //刀の材質とエフェクトを抜刀前の設定へ戻す。
+    void EndIntroBlade();
+
+    //登場の間だけ鎧のマテリアルを差し替える。
+    void BeginIntroShade();
+
+    //表示が始まってから、鎧ができた高さを更新する。
+    void UpdateIntroShade();
+
+    //鎧と重ね描きの出現率を揃える。
+    void ApplyIntroReveal(float _progress);
+
+    //演出終了やスキップで元の鎧に戻す。
+    void EndIntroShade();
+
+    //鎧の出現を更新するタイマー。
+    FTimerHandle m_introShadeTimer;
+
+    //ボスが見え始めた時刻。
+    double m_introFormStart = -1.;
+
+    UPROPERTY(Transient)
+    TArray<FBossIntroMaterial> m_introMaterials;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> m_introShadeInstance;
 
     //分身の腕や足に移動だけが引っ掛かるのを防ぐ。
     void WatchClone(AActor* _actor);

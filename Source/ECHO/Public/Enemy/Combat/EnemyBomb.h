@@ -50,6 +50,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb|Camera")
     TSubclassOf<UCameraShakeBase> m_cameraShake;
 
+    //直撃した時の画面の揺れ。0で無効。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bomb|Camera", meta = (ClampMin = "0"))
+    float m_hitShakeScale = 0.f;
+
+    //直撃の火花を残す秒数。0なら素材の長さを使う。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile|FX", meta = (ClampMin = "0"))
+    float m_impactTime = 0.f;
+
     //カメラが揺れる範囲。
     UPROPERTY(
         EditAnywhere, BlueprintReadWrite, Category = "Bomb|Camera", meta = (ClampMin = "0"))

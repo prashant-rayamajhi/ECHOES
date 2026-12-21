@@ -8,6 +8,7 @@
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
 #include "Engine/World.h"
+#include "Components/CapsuleComponent.h"
 
 //隊列にいる盾役に、攻撃が届く線を調べてもらう。
 bool UMinionCombatDirector::TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy)
@@ -83,6 +84,43 @@ bool UMinionCombatDirector::IsOrbitPointClear(const UMinionFormation& _member, c
 		if (!other->m_reservedPoint.IsSet()) { continue; }
 		const FVector reserved = other->m_reservedPoint.GetValue() - _point;
 		if (FMath::Abs(reserved.Z) < MinionCombatDirectorTuning::sameFloor && reserved.SizeSquared2D() < spacingSq) { return false; }
+	}
+	return true;
+}
+
+//攻撃に入った時に立つ位置を、今の向きと武器の間合いから求める。
+static FVector AttackPoint(const AEnemyCharacterBase& _enemy, const AActor& _target)
+{
+	const FVector target = _target.GetActorLocation();
+	const FVector offset = _enemy.GetActorLocation() - target;
+	const float reach = FMath::Min(float(offset.Size2D()), _enemy.GetMeleeDistance());
+	return target + offset.GetSafeNormal2D() * reach;
+}
+
+//同じ相手だけでなく、近くの分身を狙う仲間とも攻撃位置を分ける。
+bool UMinionCombatDirector::HasAttackRoom(const UMinionFormation& _member, const AActor& _target) const
+{
+	const auto* enemy = _member.Enemy();
+	if (!enemy || enemy->m_stationary) { return true; }
+	const FVector point = AttackPoint(*enemy, _target);
+	for (const auto& item : m_members)
+	{
+		const auto* other = item.Get();
+		if (!other || other == &_member) { continue; }
+		const auto* ally = other->Enemy();
+		if (!ally || !ally->IsCombatActive()) { continue; }
+		if (FMath::Abs(ally->GetActorLocation().Z - enemy->GetActorLocation().Z) >= MinionCombatDirectorTuning::sameFloor) { continue; }
+
+		//近くで攻撃中の味方は現在位置で、接近中なら予定の間合いで調べる。
+		const float body = enemy->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		const float allyBody = ally->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		if (FVector::DistSquared2D(point, ally->GetActorLocation()) < FMath::Square(body + allyBody)) { return false; }
+		if (!other->m_hasTurn && !ally->IsActing()) { continue; }
+		const auto* target = ally->m_combatTarget.Get();
+		const bool approaching = IsValid(target) && !ally->IsActing();
+		const FVector allyPoint = approaching ? AttackPoint(*ally, *target) : ally->GetActorLocation();
+		const float spacing = FMath::Max(_member.m_attackSpacing, other->m_attackSpacing);
+		if (FVector::DistSquared2D(point, allyPoint) < FMath::Square(spacing)) { return false; }
 	}
 	return true;
 }
@@ -306,6 +344,7 @@ void UMinionCombatDirector::Update()
 				continue;
 			}
 			if (!active.IsEmpty() && !counter && !member->m_allowSupport) { continue; }
+			if (!HasAttackRoom(*member, *target)) { continue; }
 
 			//加勢する場合は、先の敵と違う方向に隙があるか調べる。
 			if (!active.IsEmpty() && !counter)

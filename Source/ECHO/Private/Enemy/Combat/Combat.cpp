@@ -140,7 +140,7 @@ void UCombat::EndPlay(const EEndPlayReason::Type _reason)
 }
 
 //剣と同じメッシュに重ね描きし、根元から切っ先へ煙を置く。
-void UCombat::BeginBladeAura(UMaterialInterface* _material, UNiagaraSystem* _mist, float _scale)
+void UCombat::BeginBladeAura(UMaterialInterface* _material, UNiagaraSystem* _mist, float _scale, float _formTime)
 {
 	EndBladeAura();
 	if (!_material || GetNetMode() == NM_DedicatedServer) { return; }
@@ -159,7 +159,23 @@ void UCombat::BeginBladeAura(UMaterialInterface* _material, UNiagaraSystem* _mis
 	m_bladeAura->SetVectorParameterValue(TEXT("BladeAxis"), FLinearColor(blade / blade.SizeSquared()));
 	m_auraBlade = m_weapon;
 	m_savedOverlay = m_weapon->GetOverlayMaterial();
-	m_weapon->SetOverlayMaterial(m_bladeAura);
+	if (_formTime > 0.f)
+	{
+		//元の刀身を隠し、生成中のマテリアルに一時的に置き換える。
+		m_bladeFormTime = _formTime;
+		m_bladeFormStart = GetWorld()->GetTimeSeconds();
+		m_bladeAura->SetScalarParameterValue(TEXT("Reveal"), 0.f);
+		m_weapon->SetOverlayMaterial(nullptr);
+		for (int32 slot = 0; slot < m_weapon->GetNumMaterials(); ++slot)
+		{
+			m_savedBladeMaterials.Add(m_weapon->GetMaterial(slot));
+			m_weapon->SetMaterial(slot, m_bladeAura);
+		}
+	}
+	else
+	{
+		m_weapon->SetOverlayMaterial(m_bladeAura);
+	}
 
 	//煙も実際の刀の子にして、手首の回転に左右されないようにする。
 	if (!_mist || _scale <= 0.f) { return; }
@@ -173,10 +189,32 @@ void UCombat::BeginBladeAura(UMaterialInterface* _material, UNiagaraSystem* _mis
 	}
 }
 
+//柄から切っ先まで、生成の進み具合を伝える。
+void UCombat::UpdateBladeForm()
+{
+	if (!m_bladeAura || m_bladeFormTime <= 0.f) { return; }
+	const float elapsed = float(GetWorld()->GetTimeSeconds() - m_bladeFormStart);
+	const float progress = FMath::Clamp(elapsed / m_bladeFormTime, 0.f, 1.f);
+	m_bladeAura->SetScalarParameterValue(TEXT("Reveal"), progress);
+}
+
+//実際に持っている刀の長さを引く。
+void UCombat::SetAuraRange(float _range)
+{
+	FVector base, tip;
+	if (!GetBladePoints(false, base, tip)) { return; }
+
+	m_auraExtra = FMath::Max(0.f, _range - float(FVector::Distance(base, tip)));
+}
+
 //通知の設定を、現在の剣のマテリアルへ渡す。
-void UCombat::SetBladeGlow(float _width, float _glow)
+void UCombat::SetBladeGlow(float _width, float _glow, float _charge)
 {
 	if (!m_bladeAura) { return; }
+	if (m_auraExtra > 0.f)
+	{
+		m_bladeAura->SetScalarParameterValue(TEXT("AuraExtend"), m_auraExtra * _charge);
+	}
 	m_bladeAura->SetScalarParameterValue(TEXT("AuraWidth"), _width);
 	m_bladeAura->SetScalarParameterValue(TEXT("Glow"), _glow);
 }
@@ -184,15 +222,26 @@ void UCombat::SetBladeGlow(float _width, float _glow)
 //中断や死亡でも煙を片付け、元の剣の表示に戻す。
 void UCombat::EndBladeAura()
 {
+	m_auraExtra = 0.f;
 	for (auto& mist : m_bladeMist)
 	{
 		if (mist.IsValid()) { mist->DestroyComponent(); }
 	}
 	m_bladeMist.Reset();
-	if (m_auraBlade.IsValid() && m_auraBlade->GetOverlayMaterial() == m_bladeAura)
+	if (auto* blade = m_auraBlade.Get())
 	{
-		m_auraBlade->SetOverlayMaterial(m_savedOverlay);
+		for (int32 slot = 0; slot < m_savedBladeMaterials.Num(); ++slot)
+		{
+			if (blade->GetMaterial(slot) == m_bladeAura) { blade->SetMaterial(slot, m_savedBladeMaterials[slot]); }
+		}
+
+		//他の演出がすでに置き換えた表示は、そのまま使う。
+		auto* overlay = blade->GetOverlayMaterial();
+		const bool ownsOverlay = overlay == m_bladeAura || (!overlay && !m_savedBladeMaterials.IsEmpty());
+		if (ownsOverlay) { blade->SetOverlayMaterial(m_savedOverlay); }
 	}
+	m_savedBladeMaterials.Reset();
+	m_bladeFormTime = 0.f;
 	m_auraBlade.Reset();
 	m_savedOverlay = nullptr;
 	m_bladeAura = nullptr;

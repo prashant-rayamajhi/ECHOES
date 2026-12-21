@@ -6,7 +6,9 @@
 #include "Enemy/Core/EnemyData.h"
 #include "Animation/AnimMontage.h"
 #include "Enemy/Minion/MinionFormation.h"
+#include "Enemy/Minion/MinionCombatDirector.h"
 #include "Enemy/Minion/MinionParryResponse.h"
+#include "Enemy/Minion/TerraShieldBody.h"
 #include "Components/SphereComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -25,6 +27,9 @@ namespace MinionEnemyCharacterTuning
 {
 	//待ち時間の下限。
 	constexpr auto minWait = .1f;
+
+	//地上の被弾で、よろめきを止めるまでの短い時間。
+	constexpr float pushTime = .24f;
 }
 
 //初期設定と必要な部品を用意する。
@@ -34,6 +39,9 @@ AMinionEnemyCharacter::AMinionEnemyCharacter()
 	m_shield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RoleShield"));
 	m_shield->SetupAttachment(GetMesh());
 	m_shield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	//盾の骨が動いた後に、盾役の間合いを更新する。
+	m_shieldBody = CreateDefaultSubobject<UTerraShieldBody>(TEXT("ShieldBody"));
 
 	//不要な敵では無効のまま。PrimeのBPだけで有効にする。
 	m_leftHand = CreateDefaultSubobject<USphereComponent>(TEXT("LeftHandHit"));
@@ -63,6 +71,7 @@ void AMinionEnemyCharacter::BeginPlay()
 		{
 			GetMesh()->HideBoneByName(m_hiddenShieldWeapon, PBO_None);
 		}
+		SetupShieldBody();
 	}
 	m_leftHand->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, m_leftBone);
 	m_rightHand->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepRelativeTransform, m_rightBone);
@@ -84,6 +93,7 @@ void AMinionEnemyCharacter::BeginPlay()
 void AMinionEnemyCharacter::Tick(float _delta)
 {
 	Super::Tick(_delta);
+	UpdateComboPush(_delta);
 	if (m_role != EMinionRole::Shield || !HasAuthority() || !IsCombatActive()) { return; }
 	UpdateShield();
 	if (!IsValid(m_combatTarget) || GetCurrentMontage() || IsActing() || m_defense->IsBusy()) { return; }
@@ -217,8 +227,8 @@ bool AMinionEnemyCharacter::TryCover(AActor* _attacker, const AEnemyCharacterBas
 	}
 	if (stance) { KeepShield(); }
 
-	//強攻撃を続けて受けた盾は、既存のガード崩しに従う。
-	const bool broken = m_defense->RecordHeavyHit(_attacker, _heavy);
+	//味方をかばった一撃も盾への命中として数える。
+	const bool broken = stance ? m_defense->RecordShieldHit(_attacker, true) : m_defense->RecordHeavyHit(_attacker, _heavy);
 	const auto reply = broken ? EDefenseResult::GuardBreak : EDefenseResult::Guard;
 	m_defense->PublishResult(_attacker, reply);
 	m_hitFx->PlayShield(*shield, point, start);
@@ -316,6 +326,13 @@ const UStaticMeshComponent* AMinionEnemyCharacter::GetGuardShield() const
 //ガード、受け流し、回避の結果が出てから次の手を変える。
 float AMinionEnemyCharacter::GetActionWeightMultiplier(const FEnemyActionData& _action) const
 {
+	//盾で待った直後は、届く範囲の盾打ちを出しやすくする。
+	const double now = GetWorld()->GetTimeSeconds();
+	const bool justLowered = now >= m_shieldReleaseUntil && now - m_shieldReleaseUntil <= m_shieldCounterTime;
+	if (UsesShieldStance() && m_shieldReleaseUntil > 0. && justLowered && _action.m_actionId == m_shieldAttack)
+	{
+		return m_shieldCounterWeight;
+	}
 	if (!HasDefenseRead()) { return 1.f; }
 	const bool againstGuard = m_lastDefense == EDefenseResult::Guard && _action.m_kind == EEnemyAction::Heavy;
 	const bool avoided = m_lastDefense == EDefenseResult::Parry || m_lastDefense == EDefenseResult::Deflect ||
@@ -343,7 +360,11 @@ bool AMinionEnemyCharacter::IsActionAllowed(const FEnemyActionData& _action) con
 	//盾役は相手の連撃中に、構えを捨てて攻撃しない。
 	if (UsesShieldStance() && (_action.m_kind == EEnemyAction::Guard || IsShieldThreat())) { return false; }
 	if (!m_pullAction.IsNone() && _action.m_actionId == m_pullAction) { return m_role == EMinionRole::Shield; }
-	return _action.m_kind == EEnemyAction::Guard || _action.m_kind == EEnemyAction::Dodge || m_formation->HasTurn();
+	if (_action.m_kind == EEnemyAction::Guard || _action.m_kind == EEnemyAction::Dodge) { return true; }
+	if (!m_formation->HasTurn()) { return false; }
+	if (IsActing() || !IsValid(m_combatTarget)) { return true; }
+	const auto* director = GetWorld()->GetSubsystem<UMinionCombatDirector>();
+	return director->HasAttackRoom(*m_formation, *m_combatTarget);
 }
 
 //攻撃終了後の次の行動を準備する。
@@ -419,6 +440,53 @@ void AMinionEnemyCharacter::HandleHealthDepleted()
 	m_rightHand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Super::HandleHealthDepleted();
 	DetachFromControllerPendingDestroy();
+}
+
+//軽い斬撃は地上のまま押し、打ち上げ技は高さを保って横の距離だけ変える。
+void AMinionEnemyCharacter::ReceiveComboPush(const AActor& _attacker, float _launchForce, bool _finishedCombo)
+{
+	if (!IsCombatActive()) { return; }
+	if (IsComboFinishing() && !_finishedCombo && _launchForce <= 0.f) { return; }
+	const FVector direction = (GetActorLocation() - _attacker.GetActorLocation()).GetSafeNormal2D();
+	if (direction.IsNearlyZero()) { return; }
+	if (_launchForce > 0.f && !GetCharacterMovement()->IsFlying())
+	{
+		constexpr float liftRate = .2f;
+		m_comboPushLeft = 0.f;
+		FVector velocity = direction * (_launchForce * m_comboLaunchScale);
+		velocity.Z = _launchForce * liftRate;
+		LaunchCharacter(velocity, true, true);
+		return;
+	}
+
+	//ひるみ中も足元を保ち、当たった方向へ押す。
+	if (m_comboPushSpeed <= 0.f) { return; }
+	m_comboPushDirection = direction;
+	m_comboFinishing = _finishedCombo;
+	m_comboPushDuration = _finishedCombo ? m_comboFinishTime : MinionEnemyCharacterTuning::pushTime;
+	m_comboPushLeft = m_comboPushDuration;
+
+	//押し戻されている間は、AIが逆向きに走り出さないようにする。
+	if (!_finishedCombo) { return; }
+	CancelAction();
+	if (auto* ai = Cast<AAIController>(GetController())) { ai->StopMovement(); }
+	GetCharacterMovement()->StopMovementImmediately();
+	m_readyTime = FMath::Max(m_readyTime, GetWorld()->GetTimeSeconds() + m_comboFinishTime);
+}
+
+//最初は強く押し、壁まで届いた場合はその場で止める。
+void AMinionEnemyCharacter::UpdateComboPush(float _delta)
+{
+	if (m_comboPushLeft <= 0.f || !HasAuthority() || !IsCombatActive()) { return; }
+	const float elapsed = FMath::Min(m_comboPushLeft, _delta);
+	const float speed = (m_comboPushLeft - elapsed * .5f) / m_comboPushDuration;
+	m_comboPushLeft -= elapsed;
+
+	const float scale = m_comboFinishing ? m_comboFinishScale : 1.f;
+	const FVector offset = m_comboPushDirection * (m_comboPushSpeed * scale * speed * elapsed);
+	FHitResult hit;
+	GetCharacterMovement()->SafeMoveUpdatedComponent(offset, GetActorQuat(), true, hit);
+	if (hit.IsValidBlockingHit()) { m_comboPushLeft = 0.f; }
 }
 
 //ダメージを受けた後の反応を行う。

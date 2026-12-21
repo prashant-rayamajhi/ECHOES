@@ -125,6 +125,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "80", Units = "cm"))
     float m_slotSpacing = 155.f;
 
+    //接近攻撃をするときに、仲間と離したい距離。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation|Movement", meta = (ClampMin = "80", Units = "cm"))
+    float m_attackSpacing = 135.f;
+
     //二体目が攻撃するまでの待ち時間。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Formation", meta = (ClampMin = "0.2"))
     float m_secondDelay = 1.5f;

@@ -1,32 +1,12 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Enemy/Audio/EnemySoundTypes.h"
 #include "EnemyAudio.generated.h"
 
 class USoundBase;
 class USoundAttenuation;
 class USoundConcurrency;
-
-//音を鳴らす場面。
-UENUM(BlueprintType)
-enum class EEnemySound : uint8
-{
-    Step,
-    Swing,
-    Hit,
-    Armor,
-    Clash,
-    Break,
-    Draw,
-    Dodge,
-    Land,
-    Death,
-    Rise,
-    Spawn,
-    Fade,
-    Cast,
-    Blast
-};
 
 //一つの場面で使う音と大きさ。
 USTRUCT(BlueprintType)

@@ -4,6 +4,7 @@
 #include "MinionEnemyCharacter.generated.h"
 class UMinionFormation;
 class UMinionParryResponse;
+class UTerraShieldBody;
 class USphereComponent;
 class UStaticMeshComponent;
 
@@ -29,6 +30,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Role")
 	EMinionRole m_role = EMinionRole::Flexible;
 
+	//コンボで剣を受けた時に移動する速さ。重い敵では小さくする。
+	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "0", Units = "cm/s"))
+	float m_comboPushSpeed = 0.f;
+
+	//打ち上げ技を受けた時の、横に飛ぶ速さの倍率。
+	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "0"))
+	float m_comboLaunchScale = 1.f;
+
+	//コンボが命中した時だけ、体格に合った距離を押し戻す。
+	void ReceiveComboPush(const AActor& _attacker, float _launchForce, bool _finishedCombo = false);
+
+	//三段目で大きく押されている間は陣形移動を待つ。
+	UFUNCTION(BlueprintPure, Category = "Enemy|Hit")
+	bool IsComboFinishing() const { return m_comboFinishing && m_comboPushLeft > 0.f; }
+
+	//三段とも当たった時に使う押し戻しの速さの倍率。
+	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "1"))
+	float m_comboFinishScale = 4.f;
+
+	//三段とも当たった時に押し戻される時間。
+	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Hit", meta = (ClampMin = "0.1", Units = "s"))
+	float m_comboFinishTime = .48f;
+
 	//登場時に再生するモンタージュ。素材はBPで指定する。
 	UPROPERTY(EditDefaultsOnly, Category = "Enemy|Animation")
 	TObjectPtr<UAnimMontage> m_spawnMontage;
@@ -36,6 +60,21 @@ public:
 	//盾の形とマテリアルはBPで指定する。
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Enemy|Role")
 	TObjectPtr<UStaticMeshComponent> m_shield;
+
+	//盾が近づきすぎた時に、盾役が距離を取る。
+	UPROPERTY(EditAnywhere, Category = "Enemy|Shield Guard")
+	bool m_keepShieldDistance = false;
+
+	//盾の縁とプレイヤーの体の間に残す幅。
+	UPROPERTY(EditAnywhere, Category = "Enemy|Shield Guard", meta = (ClampMin = "0", Units = "cm"))
+	float m_shieldGap = 3.f;
+
+	//盾の構えが変わった時に間隔を戻す速さ。
+	UPROPERTY(EditAnywhere, Category = "Enemy|Shield Guard", meta = (ClampMin = "0", Units = "cm/s"))
+	float m_shieldSpaceSpeed = 900.f;
+
+	//盾の前で移動を止めるのに必要な間合い。
+	float GetShieldStopDist(const AActor& _target) const;
 
 	//盾を持つ手の骨。
 	UPROPERTY(EditAnywhere, Category = "Enemy|Role")
@@ -60,6 +99,14 @@ public:
 	//攻撃が途切れてから盾を下ろすまでの時間。
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Guard", meta = (ClampMin = "0"))
 	float m_shieldQuietTime = .6f;
+
+	//盾を下ろした後に盾打ちを狙う時間。
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Guard", meta = (ClampMin = "0"))
+	float m_shieldCounterTime = .9f;
+
+	//盾を下ろした直後の盾打ちの選ばれやすさ。
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Shield Guard", meta = (ClampMin = "1"))
+	float m_shieldCounterWeight = 1.8f;
 
 	//盾専用の構えを使うか。
 	bool UsesShieldStance() const;
@@ -242,12 +289,38 @@ protected:
 	virtual void OnAttackReceived(AActor* _attacker) override;
 
 private:
+	//ひるんだ方向に、壁をすり抜けないように少しずつ移動する。
+	void UpdateComboPush(float _delta);
+
+	//プレイヤーの攻撃で押された方向。
+	FVector m_comboPushDirection = FVector::ZeroVector;
+
+	//押し戻しが終わるまでの時間。
+	float m_comboPushLeft = 0.f;
+
+	//三段目の押し戻しか。
+	bool m_comboFinishing = false;
+
+	//今回の押し戻しにかける時間。
+	float m_comboPushDuration = 0.f;
+
 
 	//正面にいて攻撃を続けている相手を調べる。
 	bool IsShieldThreat() const;
 
 	//相手の攻撃に合わせて盾を構え、隙ができたら下ろす。
 	void UpdateShield();
+
+	//盾の骨が動いた後で間合いを調べるようにする。
+	void SetupShieldBody();
+
+	//構えや被弾で盾が動いた時も、体との間隔を確保する。
+	void UpdateShieldBody(float _delta);
+	friend class UTerraShieldBody;
+
+	//盾の間合いを更新する部品。
+	UPROPERTY(VisibleAnywhere, Category = "Enemy|Shield Guard")
+	TObjectPtr<UTerraShieldBody> m_shieldBody;
 
 	//攻撃と移動を止め、盾を構える。
 	void RaiseShield();

@@ -229,7 +229,8 @@ void UMinionFormation::TickComponent(float _delta, ELevelTick _type, FActorCompo
 	//登場モンタージュ中は、陣形へ移動させない。
 	const auto* minion = Cast<AMinionEnemyCharacter>(enemy);
 	const bool showing = minion && minion->m_spawnMontage && enemy->GetCurrentMontage() == minion->m_spawnMontage;
-	if (showing || m_hasTurn || enemy->IsActing() || enemy->m_defense->IsBusy())
+	const bool pushed = minion && minion->IsComboFinishing();
+	if (showing || pushed || m_hasTurn || enemy->IsActing() || enemy->m_defense->IsBusy())
 	{
 		SetOrbit(false);
 		return;
@@ -305,7 +306,7 @@ bool UMinionFormation::MoveToOrbitPoint(AAIController& _ai, AEnemyCharacterBase&
 	const FVector searchArea(width, width, MinionFormationTuning::navHeight);
 	if (!nav || !nav->ProjectPointToNavigation(_goal, projected, searchArea)) { return false; }
 	const auto* director = GetWorld()->GetSubsystem<UMinionCombatDirector>();
-	if (!director->IsOrbitPointClear(*this, projected.Location)) { return false; }
+	if (!director || !director->IsOrbitPointClear(*this, projected.Location)) { return false; }
 
 	//目的地までの移動経路。
 	auto* path = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), _enemy.GetActorLocation(), projected.Location, &_enemy);
@@ -351,7 +352,10 @@ void UMinionFormation::MoveShield(AAIController& _ai, AEnemyCharacterBase& _enem
 	const FVector threat = m_target->GetActorLocation();
 	const float stop = MinionFormationTuning::stopRange;
 	const float reach = _enemy.GetMeleeDistance();
+	const auto* shield = Cast<AMinionEnemyCharacter>(&_enemy);
+	const float shieldDist = shield ? shield->GetShieldStopDist(*m_target) : 0.f;
 	auto* director = GetWorld()->GetSubsystem<UMinionCombatDirector>();
+	if (!director) { return; }
 	const auto* ally = director->FindCoverAlly(_enemy, m_target.Get(), m_coverRange);
 	if (ally)
 	{
@@ -361,21 +365,24 @@ void UMinionFormation::MoveShield(AAIController& _ai, AEnemyCharacterBase& _enem
 		const float body = _enemy.GetCapsuleComponent()->GetScaledCapsuleRadius();
 		const float allyBody = ally->GetCapsuleComponent()->GetScaledCapsuleRadius();
 		const float lead = FMath::Max(m_coverLead, body + allyBody);
-		if (gap > lead + body)
+		const float minimum = FMath::Max(body, shieldDist);
+		if (gap > lead + minimum)
 		{
-			const float offset = FMath::Clamp(gap - lead, body, reach);
+			const float offset = FMath::Clamp(gap - lead, minimum, FMath::Max(minimum, reach));
 			FVector goal = threat + line.GetSafeNormal2D() * offset;
 			goal.Z = ally->GetNavAgentLocation().Z;
-			const auto result = _ai.MoveToLocation(goal, stop, false, true, true, true, nullptr, false);
-			if (result != EPathFollowingRequestResult::Failed) { return; }
+			if (MoveToOrbitPoint(_ai, _enemy, goal)) { return; }
 		}
 	}
 
-	//間に入れない時は剣の届く位置まで前進し、近ければその場で構える。
-	if (FVector::DistSquared2D(start, threat) <= FMath::Square(reach))
-	{
-		_ai.StopMovement();
-		return;
-	}
-	_ai.MoveToActor(m_target.Get(), FMath::Max(stop, reach - stop), false);
+	//同じ場所に盾役がいれば、自分の方向から間合いを取る。
+	const FVector radial = m_ringGoal.IsNearlyZero() ? start - threat : m_ringGoal - threat;
+	const float stand = FMath::Max3(stop, reach - stop, shieldDist);
+	const FVector flank = threat + radial.GetSafeNormal2D() * stand;
+	if (MoveToOrbitPoint(_ai, _enemy, flank)) { return; }
+
+	//内側が詰まっていれば外側で構える。
+	if (!m_ringGoal.IsNearlyZero() && MoveToOrbitPoint(_ai, _enemy, m_ringGoal)) { return; }
+	m_reservedPoint.Reset();
+	_ai.StopMovement();
 }

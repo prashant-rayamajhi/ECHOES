@@ -5,6 +5,7 @@
 #include "Enemy/Animation/EnemySwing.h"
 #include "Enemy/AI/EnemyTargeting.h"
 #include "Enemy/Minion/MinionFormation.h"
+#include "Enemy/Minion/MinionEnemyCharacter.h"
 
 #include "Enemy/Core/EnemyTraversal.h"
 #include "Combat/GAS/CombatAbilitySystemComponent.h"
@@ -392,22 +393,20 @@ float AEnemyCharacterBase::TakeDamage(float _damage, const FDamageEvent& _damage
 	//処理の結果。
 	EDefenseResult result = m_defense->ResolveHit(attacker, unblockable, heavyAttack);
 
-	//弾かれた攻撃では、連続命中の回数を戻す。
-	if (result == EDefenseResult::Deflect || result == EDefenseResult::Parry)
-	{
-		m_defense->RecordHeavyHit(attacker, false);
-	}
-
-	//ガード中も通常被弾も、同じ強攻撃の回数として数える。
+	//盾役は盾で受けた攻撃を数え、ほかの敵は強攻撃を数える。
 	const bool strongGuard = HasStrongGuard();
 	const bool blocked = result == EDefenseResult::Guard;
-	if (result != EDefenseResult::Deflect && result != EDefenseResult::Parry && m_defense->RecordHeavyHit(attacker, heavyAttack && (!strongGuard || blocked)))
+	const bool bladeClash = result == EDefenseResult::Deflect || result == EDefenseResult::Parry;
+	const auto* minion = Cast<AMinionEnemyCharacter>(this);
+	const bool shieldRole = minion && minion->UsesShieldStance();
+	const bool countsHeavy = heavyAttack && !bladeClash && (!strongGuard || blocked);
+	const bool broken = shieldRole ? m_defense->RecordShieldHit(attacker, blocked) : m_defense->RecordHeavyHit(attacker, countsHeavy);
+	if (broken)
 	{
 		result = EDefenseResult::GuardBreak;
 	}
 
 	//防御で受けた時は体の命中と別の火花を出す。
-	const bool bladeClash = result == EDefenseResult::Deflect || result == EDefenseResult::Parry;
 	if (result == EDefenseResult::Guard || bladeClash || (blocked && shield))
 	{
 		m_hitFx->PlayClash(attacker, blocked ? shield : nullptr);
@@ -885,19 +884,26 @@ bool AEnemyCharacterBase::RequestAction(FName _actionId)
 	++m_actionSerial;
 	m_actionSuccess = false;
 
-	//空中にいるか。
-	const bool airborne = GetCharacterMovement()->IsFalling();
-
-	//上下方向の速度。
-	const float verticalSpeed = GetCharacterMovement()->Velocity.Z;
+	//飛行中は横移動を保ち、打ち上げ中は上下の動きだけを保つ。
+	auto* move = GetCharacterMovement();
+	const FVector speed = move->Velocity;
+	const bool flying = move->IsFlying();
+	const bool airborne = move->IsFalling();
 
 	if (AAIController* aiController = Cast<AAIController>(GetController()))
 	{
 		aiController->StopMovement();
 	}
 
-	GetCharacterMovement()->StopMovementImmediately();
-	if (airborne) { GetCharacterMovement()->Velocity.Z = verticalSpeed; }
+	if (flying)
+	{
+		move->Velocity = speed;
+	}
+	else
+	{
+		move->StopMovementImmediately();
+		if (airborne) { move->Velocity.Z = speed.Z; }
+	}
 
 	//相手へ向かう方向。
 	FVector targetDirection = m_combatTarget->GetActorLocation() - GetActorLocation();

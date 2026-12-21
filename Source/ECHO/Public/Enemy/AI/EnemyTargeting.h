@@ -30,9 +30,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target")
 	bool m_acceptTaunt = true;
 
-	//挑発を破ったプレイヤー本人を優先する秒数。
+	//追跡範囲を出た後も、反撃を覚えておく最短の秒数。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target", meta = (ClampMin = "0.1"))
 	float m_retaliateTime = 4.f;
+
+	//近接の間合いに加える距離。境目で相手が頻繁に変わるのを防ぐ。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target", meta = (ClampMin = "0"))
+	float m_retaliateMargin = 35.f;
+
+	//挑発中に雑魚敵が反撃する距離。近接の間合いに掛ける。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target", meta = (ClampMin = "1"))
+	float m_tauntRetaliateScale = 2.f;
 
 	//戦闘開始後、壁の向こうのプレイヤーも追う。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Target")
@@ -127,7 +135,13 @@ private:
 	AActor* PickForFormation(AEnemyCharacterBase* _enemy);
 
 	//反撃の期限内ならプレイヤー本人を返す。
-	AActor* GetRetaliationTarget() const;
+	AActor* GetRetaliationTarget();
+
+	//挑発した相手がまだ有効か調べる。
+	AActor* GetLiveTaunter();
+
+	//プレイヤーが近接の間合いにいるか調べる。
+	bool IsInRetaliationRange(const AActor& _player) const;
 
 	//挑発した相手。消滅を妨げない参照で持つ。
 	TWeakObjectPtr<AActor> m_taunter;
@@ -137,4 +151,7 @@ private:
 
 	//本人を狙い返す期限。
 	double m_retaliateUntil = 0.;
+
+	//挑発中に攻撃を当てたプレイヤー。
+	TWeakObjectPtr<AActor> m_retaliation;
 };

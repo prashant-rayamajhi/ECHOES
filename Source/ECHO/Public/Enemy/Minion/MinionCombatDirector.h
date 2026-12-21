@@ -28,6 +28,9 @@ public:
     //他の敵の位置や移動先と重ならないか調べる。
     bool IsOrbitPointClear(const UMinionFormation& _member, const FVector& _point) const;
 
+    //仲間が攻めている間合いに、同じ側から入り込まないようにする。
+    bool HasAttackRoom(const UMinionFormation& _member, const AActor& _target) const;
+
     //攻撃線に入っている盾役が、その一撃を引き受けられるか調べる。
     bool TryCover(AActor* _attacker, const AEnemyCharacterBase& _ally, bool _heavy);
 

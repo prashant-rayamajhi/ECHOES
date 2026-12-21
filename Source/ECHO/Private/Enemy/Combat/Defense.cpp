@@ -10,6 +10,7 @@
 #include "AIController.h"
 #include "Animation/AnimInstance.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Player/CombatComponent.h"
 
@@ -321,6 +322,16 @@ bool UDefense::RecordHeavyHit(AActor* _attacker, bool _heavyAttack)
 	return false;
 }
 
+//プレイヤー本人の盾への命中だけを、攻撃の強さに関係なく数える。
+bool UDefense::RecordShieldHit(AActor* _attacker, bool _blocked)
+{
+	if (!IsValid(_attacker) || _attacker != UGameplayStatics::GetPlayerPawn(this, 0)) { return false; }
+	if (!_blocked) { return RecordHeavyHit(_attacker, false); }
+	if (m_lastShieldHitFrame == GFrameCounter) { return false; }
+	m_lastShieldHitFrame = GFrameCounter;
+	return RecordHeavyHit(_attacker, true);
+}
+
 //ガードを崩して無防備な時間を開始する。
 void UDefense::StartGuardBreak()
 {
@@ -343,13 +354,39 @@ void UDefense::BreakFor(float _seconds)
 	}
 	const float duration = FMath::Max(DefenseTuning::minHold, _seconds);
 	m_breakMove = enemy->m_combat->HasTwoSwords() && enemy->m_definition->m_dualGuardBreak ? enemy->m_definition->m_dualGuardBreak : enemy->m_definition->m_guardBreakMontage;
-	BeginReaction(m_breakMove.Get(), duration);
+
+	//ボスは無防備時間が終わる頃に立ち直る。
+	float rate = 1.f;
+	if (m_matchBreakAnimation && m_breakMove.IsValid() && m_breakMove->RateScale > UE_SMALL_NUMBER)
+	{
+		rate = m_breakMove->GetPlayLength() / (duration * m_breakMove->RateScale);
+	}
+	BeginReaction(m_breakMove.Get(), duration, rate);
 	m_bGuardBroken = true;
 	enemy->ShowGuardBreak();
 
 	m_busyUntilTime = GetWorld()->GetTimeSeconds() + duration;
 	enemy->GetCharacterMovement()->DisableMovement();
 	GetWorld()->GetTimerManager().SetTimer(m_breakTimer, this, &UDefense::EndGuardBreak, duration, false);
+}
+
+//ガード崩れが終わるまでの進み具合を返す。
+float UDefense::GetBreakProgress() const
+{
+	const auto* world = GetWorld();
+	if (!m_bGuardBroken || !world) { return 0.f; }
+
+	const auto& timers = world->GetTimerManager();
+	const float duration = timers.GetTimerRate(m_breakTimer);
+	if (duration <= 0.f) { return 0.f; }
+	return FMath::Clamp(timers.GetTimerElapsed(m_breakTimer) / duration, 0.f, 1.f);
+}
+
+//体勢が半分になった時の短いひるみを再生する。
+void UDefense::Flinch(UAnimMontage* _montage, float _seconds)
+{
+	if (m_bGuardBroken || !_montage) { return; }
+	BeginReaction(_montage, _seconds);
 }
 
 //ガード崩れを終えて行動できる状態へ戻す。
@@ -368,7 +405,7 @@ void UDefense::EndGuardBreak()
 }
 
 //防御後の反応アニメーションを開始する。
-void UDefense::BeginReaction(UAnimMontage* _montage, float _minduration)
+void UDefense::BeginReaction(UAnimMontage* _montage, float _minduration, float _rate)
 {
 	//処理の対象となる敵。
 	AEnemyCharacterBase* enemy = Cast<AEnemyCharacterBase>(GetOwner());
@@ -383,7 +420,7 @@ void UDefense::BeginReaction(UAnimMontage* _montage, float _minduration)
 	enemy->GetCharacterMovement()->StopMovementImmediately();
 
 	//動作を続ける時間。
-	const float duration = _montage ? enemy->PlayAnimMontage(_montage) : 0;
+	const float duration = _montage ? enemy->PlayAnimMontage(_montage, _rate) : 0.f;
 	m_busyUntilTime = GetWorld()->GetTimeSeconds() + FMath::Max(DefenseTuning::minWindow, FMath::Max(_minduration, duration));
 }
 

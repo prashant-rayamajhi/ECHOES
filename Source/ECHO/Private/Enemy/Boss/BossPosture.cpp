@@ -22,6 +22,7 @@ void UBossPosture::Reset()
 	m_value = FMath::Max(1.f, m_max);
 	m_lastHit = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.;
 	m_wasBroken = false;
+	m_flinched = false;
 }
 
 //バーに表示する残りの割合。
@@ -45,7 +46,16 @@ void UBossPosture::Hit(float _damage)
 
 	m_value = FMath::Max(0.f, m_value - FMath::Max(0.f, m_hitCost) -
 		_damage * FMath::Max(0.f, m_damageScale));
-	if (m_value > 0.f) { return; }
+	if (m_value > 0.f)
+	{
+		//体勢を使い切る前に一度だけ、短い反撃の隙を作る。
+		if (!m_flinched && m_flinchMontage && GetRatio() <= m_flinchRatio)
+		{
+			m_flinched = true;
+			enemy->m_defense->Flinch(m_flinchMontage, m_flinchTime);
+		}
+		return;
+	}
 
 	//既存のガード崩れに任せ、HPは減らしたままにする。
 	enemy->m_defense->BreakFor(m_breakTime);
@@ -89,4 +99,5 @@ void UBossPosture::TickComponent(float _delta, ELevelTick _type, FActorComponent
 	const double healStart = m_lastHit + FMath::Max(0.f, m_healDelay);
 	const float healDelta = FMath::Clamp(float(now - healStart), 0.f, _delta);
 	m_value = FMath::Min(FMath::Max(1.f, m_max), m_value + FMath::Max(0.f, m_healSpeed) * healDelta);
+	if (GetRatio() >= 1.f) { m_flinched = false; }
 }

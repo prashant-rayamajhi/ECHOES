@@ -1,4 +1,7 @@
 #include "Enemy/Combat/EnemyBomb.h"
+#include "Enemy/Boss/BossShadow.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Enemy/Audio/EnemyAudio.h"
 #include "Enemy/Combat/Combat.h"
 #include "Enemy/Core/EnemyCharacterBase.h"
@@ -9,6 +12,7 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
 #include "Player/CombatComponent.h"
 
 #include "TimerManager.h"
@@ -61,6 +65,18 @@ void AEnemyBomb::BeginPlay()
 	Super::BeginPlay();
 	if (GetOwner()) m_collision->IgnoreActorWhenMoving(GetOwner(), true);
 	if (m_explodeOnHit) { m_collision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); }
+
+	//本体と同じ召喚主の影は弾を通す。
+	auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
+	if (!boss || !m_directShot) { return; }
+	if (auto* shadow = Cast<ABossShadow>(boss)) { boss = shadow->m_summoner.Get(); }
+	if (!boss) { return; }
+
+	m_collision->IgnoreActorWhenMoving(boss, true);
+	for (TActorIterator<ABossShadow> shadow(GetWorld()); shadow; ++shadow)
+	{
+		if (shadow->m_summoner.Get() == boss) { m_collision->IgnoreActorWhenMoving(*shadow, true); }
+	}
 }
 
 //弾の飛ぶ方向と速さを設定する。
@@ -164,7 +180,9 @@ void AEnemyBomb::Explode()
 		if (source) { params.AddIgnoredActor(source); }
 
 		//爆発と相手の間に障害物があるか。
-		const bool blocked = GetWorld()->LineTraceSingleByChannel(wall, point, target->GetActorLocation(), ECC_Visibility, params) && wall.GetActor() != target;
+		//直撃弾は最初に触れた相手が確定済み。爆風だけ壁を調べる。
+		const bool blocked = !m_directShot && GetWorld()->LineTraceSingleByChannel(
+			wall, point, target->GetActorLocation(), ECC_Visibility, params) && wall.GetActor() != target;
 
 		//相手の回避状態を調べる部品。
 		const auto* combat = target->FindComponentByClass<UCombatComponent>();
@@ -193,6 +211,14 @@ void AEnemyBomb::Explode()
 			damaged = damage > 0.f;
 			if (damaged && m_directShot && source)
 			{
+				//直撃してダメージを受けた本人だけ軽く揺らす。
+				auto* pawn = Cast<APawn>(target);
+				auto* player = pawn ? Cast<APlayerController>(pawn->GetController()) : nullptr;
+				if (player && m_cameraShake && m_hitShakeScale > 0.f)
+				{
+					player->ClientStartCameraShake(m_cameraShake, m_hitShakeScale);
+				}
+
 				if (m_arrowHit && source->m_audio) { source->m_audio->Play(EEnemySound::Hit, point); }
 				if (!m_arrowHit && source->m_hitFx) { source->m_hitFx->ShowStrike(point, m_groundNormal); }
 			}
@@ -202,7 +228,7 @@ void AEnemyBomb::Explode()
 	//爆発の見た目を出して弾を片付ける。
 	if (!m_directShot && source && source->m_audio) { source->m_audio->Play(EEnemySound::Blast, point); }
 	if (m_directShot) { ShowArrowImpact(point, m_groundNormal, damaged); }
-	ShowExplosion(point);
+	else { ShowExplosion(point); }
 	if (m_debugHit)
 	{
 		UE_LOG(LogTemp, Display, TEXT("EnemyBomb Burst %s time=%.3f"), *GetName(), GetWorld()->GetTimeSeconds());
@@ -229,7 +255,13 @@ void AEnemyBomb::ShowArrowImpact_Implementation(FVector _point, FVector _normal,
 	if (GetNetMode() == NM_DedicatedServer) { return; }
 	auto* effect = _damaged ? m_arrowHit.Get() : m_explosion.Get();
 	if (!effect) { return; }
-	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, effect, _point, _normal.Rotation(), m_fxScale);
+	auto* burst = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, effect, _point, _normal.Rotation(), m_fxScale);
+	if (!burst || m_impactTime <= 0.f) { return; }
+
+	//弾が消えた後も、指定した時間で火花を片付ける。
+	FTimerHandle timer;
+	auto clear = FTimerDelegate::CreateUObject(burst, &UActorComponent::DestroyComponent, false);
+	GetWorldTimerManager().SetTimer(timer, clear, m_impactTime, false);
 }
 
 //終了時にタイマーや登録を解除する。

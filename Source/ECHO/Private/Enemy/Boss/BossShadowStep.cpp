@@ -14,6 +14,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
 
 namespace
 {
@@ -86,6 +87,91 @@ namespace
 		const FVector direction = _target->GetActorLocation() - _who.GetActorLocation();
 		_who.SetActorRotation(direction.GetSafeNormal2D().Rotation());
 	}
+}
+
+//突進で追う前に、走って離れる相手には瞬間移動を試す。
+bool UBossShadowSummon::TryChaseBlink(ABossEnemyCharacter& _boss, AActor& _target)
+{
+	if (!m_enableBlink || _boss.m_bossPhase != EBossPhase::PhaseTwo) { return false; }
+	if (!CanStartStep(_boss) || IsChanging()) { return false; }
+
+	//相手がこちらから離れる速さを調べる。
+	const FVector toward = (_target.GetActorLocation() - _boss.GetActorLocation()).GetSafeNormal2D();
+	const float awaySpeed = FVector::DotProduct(_target.GetVelocity(), toward);
+	if (awaySpeed < m_blinkChaseSpeed) { return false; }
+
+	return TryBlink(_boss, _target, false, GetWorld()->GetTimeSeconds());
+}
+
+//近距離への接近と退避は、姿を消す前に移動先を確かめる。
+bool UBossShadowSummon::TryBlink(ABossEnemyCharacter& _boss, AActor& _target, bool _retreat, double _now)
+{
+	m_blinkState = TEXT("Unavailable");
+	if (!m_enableBlink || _boss.m_bossPhase != EBossPhase::PhaseTwo) { return false; }
+	if (_now < m_nextSwap || !_boss.GetPendingComboId().IsNone() || IsWaitingForSwap(&_boss)) { return false; }
+
+	//相手が見えている戦闘中にだけ使う。
+	const auto* ai = Cast<AAIController>(_boss.GetController());
+	m_blinkState = TEXT("TargetHidden");
+	if (!ai || !ai->LineOfSightTo(&_target)) { return false; }
+	const FVector from = _boss.GetActorLocation();
+	const FVector target = _target.GetActorLocation();
+	const float distance = FVector::Dist2D(from, target);
+	m_blinkState = TEXT("OutsideRange");
+	if (!_retreat && (distance < m_blinkRange.X || distance > m_blinkRange.Y)) { return false; }
+
+	//接近では手前の横へ出る。退避では向きを大きく変えずに後ろへ離れる。
+	const FVector away = (from - target).GetSafeNormal2D();
+	if (away.IsNearlyZero()) { return false; }
+	const float reach = _boss.GetMeleeDistance();
+	const FVector anchor = _retreat ? from : target;
+	const float step = _retreat ? m_blinkRetreat : reach;
+	const auto* capsule = _boss.GetCapsuleComponent();
+	FCollisionQueryParams query(SCENE_QUERY_STAT(BossBlink), false, &_boss);
+	const FName profile = capsule->GetCollisionProfileName();
+	const float radius = capsule->GetScaledCapsuleRadius();
+	const float height = capsule->GetScaledCapsuleHalfHeight() - floorGap;
+	const auto shape = FCollisionShape::MakeCapsule(radius, FMath::Max(height, radius));
+
+	m_blinkState = TEXT("NoLanding");
+	for (const float angle : m_escapeAngles)
+	{
+		if (FMath::Abs(angle) > returnAngleStep) { continue; }
+		const FVector direction = away.RotateAngleAxis(angle, FVector::UpVector);
+		FVector dest;
+		if (!FindLanding(_boss, anchor + direction * step, floorSearch, nullptr, dest)) { continue; }
+
+		//急な段差や、壁・家具を横切る場所は使わない。
+		const float heightChange = FMath::Abs(dest.Z - from.Z);
+		if (heightChange > _boss.GetCharacterMovement()->MaxStepHeight) { continue; }
+		const float gap = FVector::Dist2D(dest, target);
+		if (_retreat && gap < distance + m_retreatGain) { continue; }
+		if (!_retreat && gap > reach + floorSearch) { continue; }
+		if (!HasPath(_boss, dest, target)) { continue; }
+		m_blinkState = TEXT("PathBlocked");
+		if (GetWorld()->SweepTestByProfile(from, dest, FQuat::Identity, profile, shape, query)) { continue; }
+
+		//移動できた時だけ、出発点と到着点の両方に煙を出す。
+		StopWalk(_boss);
+		if (!_boss.SetActorLocation(dest, false, nullptr, ETeleportType::TeleportPhysics)) { continue; }
+		FaceTarget(_boss, &_target);
+		if (m_blinkSmoke && GetNetMode() != NM_DedicatedServer)
+		{
+			const FVector feet = FVector::UpVector * capsule->GetScaledCapsuleHalfHeight();
+			const FVector scale(m_blinkScale);
+			const FRotator rotation = _boss.GetActorRotation();
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_blinkSmoke, from - feet, rotation, scale);
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_blinkSmoke, dest - feet, rotation, scale);
+		}
+		if (m_swapMove && _boss.PlayAnimMontage(m_swapMove) > 0.f) { m_changeMove = m_swapMove; }
+		if (_retreat) { m_restEnd = _now + m_restTime; }
+		m_nextSwap = _now + m_swapDelay;
+		m_blockedSince = 0.;
+		m_spawnState = _retreat ? TEXT("BlinkRetreat") : TEXT("BlinkApproach");
+		m_blinkState = m_spawnState;
+		return true;
+	}
+	return false;
 }
 
 //歩ける床を探し、その上にキャラクターの体が入るか調べる。
@@ -190,6 +276,7 @@ void UBossShadowSummon::PlanAfterAttack()
 //安全な影の位置と、本体が立っていた位置を一度に交換する。
 bool UBossShadowSummon::TryStep(ABossEnemyCharacter& _boss, double _now)
 {
+	m_blinkState = TEXT("Busy");
 	auto* target = _boss.m_combatTarget.Get();
 	if (!IsValid(target) || IsChanging() || !CanStartStep(_boss))
 	{
@@ -214,11 +301,34 @@ bool UBossShadowSummon::TryStep(ABossEnemyCharacter& _boss, double _now)
 	const bool stuck = chaseBlocked || (rescue && !m_rescuePanic);
 	const bool lowPosture = _boss.m_posture->m_enabled && _boss.m_posture->GetRatio() <= m_lowPosture;
 	const bool lowHP = _boss.GetHealth() <= _boss.GetMaxHealth() * m_panicHP;
-	const bool threatened = lowHP && _boss.m_defense->IsTargetAttacking(target);
+	const bool attacking = _boss.m_defense->IsTargetAttacking(target);
+	const bool threatened = lowHP && attacking;
 	const bool needsRest = lowPosture || threatened || (rescue && m_rescuePanic);
 	const bool panic = distance < m_drawRange && needsRest;
 	const bool relay = m_relayEnd > _now && !_boss.GetPendingComboId().IsNone();
-	if (_now < m_nextSwap || (!stuck && !panic && !relay)) { return false; }
+	m_blinkState = TEXT("Cooldown");
+	if (_now < m_nextSwap) { return false; }
+	m_blinkState = TEXT("NeedsAttackBreak");
+
+	//追跡が止まった時は、歩ける位置へ出られるか試す。
+	if (!panic && !relay && !rescue && chaseBlocked && _boss.CanDecide())
+	{
+		if (TryBlink(_boss, *target, false, _now)) { return true; }
+	}
+	if (!stuck && !panic && !relay) { return false; }
+
+	//切迫していない時は、空いている床へバックステップする。
+	const bool safeRetreat = panic && !stuck && !relay && !rescue && !attacking;
+	if (safeRetreat && _boss.CanDecide())
+	{
+		if (!m_safeRetreat.IsNone() && _boss.RequestAction(m_safeRetreat))
+		{
+			m_nextSwap = _now + m_swapDelay;
+			m_blockedSince = 0.;
+			m_blinkState = TEXT("StepRetreat");
+			return true;
+		}
+	}
 
 	//追撃では届く影を、退避では間合いを広げられる影を探す。
 	const bool followOnly = relay && !panic && !stuck;
@@ -255,6 +365,7 @@ bool UBossShadowSummon::TryStep(ABossEnemyCharacter& _boss, double _now)
 	}
 	if (!partner)
 	{
+		if (panic && !stuck && !rescue && TryBlink(_boss, *target, true, _now)) { return true; }
 		if (!stuck && !panic) { return false; }
 		if (rescue || m_secondShadow.IsValid()) { return false; }
 		if (!m_shadowClass || _now < m_nextTime) { return false; }
@@ -278,6 +389,7 @@ bool UBossShadowSummon::TryStep(ABossEnemyCharacter& _boss, double _now)
 	m_blockedSince = 0.;
 	const bool follow = relay && partner->m_combatTarget == target;
 	if (follow) { partner->RelayStrike(m_relayAction); }
+	m_spawnState = TEXT("Swapping");
 	return true;
 }
 
@@ -309,6 +421,7 @@ bool UBossShadowSummon::SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _t
 		const auto collision = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
 		auto* shade = GetWorld()->SpawnActorDeferred<ABossShadow>(m_shadowClass, pose, &_boss, nullptr, collision);
 		if (!shade) { continue; }
+		shade->m_summoner = &_boss;
 		shade->Setup(&_target, FMath::Max(m_lifeMin, 1.f));
 		UGameplayStatics::FinishSpawningActor(shade, pose);
 		if (!IsValid(shade)) { continue; }
@@ -321,6 +434,7 @@ bool UBossShadowSummon::SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _t
 		m_rescuePanic = _panic && !_stuck;
 		m_rescueEnd = _now + shade->m_showDelay + shade->m_riseTime + 2.;
 		m_nextTime = _now + m_cooldown;
+		m_spawnState = TEXT("WaitingForSwap");
 		return true;
 	}
 

@@ -28,6 +28,9 @@ public:
     //命中した強攻撃を数え、設定回数で体勢を崩す。
     bool RecordHeavyHit(AActor* _attacker, bool _heavy);
 
+    //プレイヤー本人が盾に当てた攻撃を数える。
+    bool RecordShieldHit(AActor* _attacker, bool _blocked);
+
     //防御の結果を通知する。
     void PublishResult(AActor* _attacker, EDefenseResult _result);
 
@@ -46,6 +49,12 @@ public:
     //指定した秒数だけガードを崩す。
     UFUNCTION(BlueprintCallable, Category = "Enemy|GuardBreak")
     void BreakFor(float _seconds);
+
+    //ガード崩れが終わるまでの進み具合を返す。
+    float GetBreakProgress() const;
+
+    //体勢が半分になった時の短いひるみを再生する。
+    void Flinch(UAnimMontage* _montage, float _seconds);
 
     //受けた攻撃を覚えて次の防御に備える。
     void RememberHit(AActor* _attacker);
@@ -74,6 +83,10 @@ public:
     //ガード開始から、次のガードまでの秒数。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|Defense", meta = (ClampMin = "0"))
     float m_guardGap = 0.f;
+
+    //崩れから立ち直る動作を、無防備時間に合わせる。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|GuardBreak")
+    bool m_matchBreakAnimation = false;
 
     //相手がこちらを向き、攻撃が届く位置にいるか。
     UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category = "Enemy|Defense")
@@ -134,6 +147,9 @@ protected:
 
 private:
 
+    //一振りが盾と味方の両方に届いた時の二重加算を防ぐ。
+    uint64 m_lastShieldHitFrame = MAX_uint64;
+
     //連続ガードを終える時刻。
     double m_guardEnd = 0.;
 
@@ -153,7 +169,7 @@ private:
     void EndGuardBreak();
 
     //防御後の反応アニメーションを開始する。
-    void BeginReaction(UAnimMontage* _montage, float _minduration);
+    void BeginReaction(UAnimMontage* _montage, float _minduration, float _rate = 1.f);
 
 private:
 

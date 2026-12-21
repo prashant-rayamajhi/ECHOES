@@ -1,8 +1,13 @@
 {
-  "updated": "2026-12-03",
-  "source_commit": "958ab27c7b3ffa0a906e9df1ccc094d6dd18ca00",
+  "updated": "2026-12-21",
+  "source_commit": "50818a2878ecd60fb34bfdb62252a5a23b342e02",
   "scope": "Enemy-owned code only; not a standalone project",
   "files": [
+    {
+      "path": "Source/ECHO/Private/Enemy/Abilities/ActionAbility.cpp",
+      "source_sha256": "f338c0eabc34cd258fa670a818c21ab84dbe6d48ce4d37024228f416ce873019",
+      "public_sha256": "a856fb2f461012781538dabc85c7146c6de414ce1f57c8cfca1008a66d9f79b1"
+    },
     {
       "path": "Source/ECHO/Private/Enemy/AI/BossAIController.cpp",
       "source_sha256": "5a5f71c7fd7288f10fbd516307ead5ee07844495e300446f23b5d0472202877d",
@@ -10,8 +15,8 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/AI/BossPeformAction.cpp",
-      "source_sha256": "29267a20e8f0d56ef3d9037d5ef58dc10314cb5cb1c1675365c6235909b299ff",
-      "public_sha256": "643f70a4b4bb0447def49640df929b7b11486fb466d1127ec083b47288f67b45"
+      "source_sha256": "6fde8cb2d21ed4ffc402b95e064632f1d156fe8d5ccaf9b2b2a4399ce39d03f5",
+      "public_sha256": "0833d4c5f9e5a2e7f57ab5a37e1706230c2717341ed0a0938faeffdb68d33e4c"
     },
     {
       "path": "Source/ECHO/Private/Enemy/AI/BossUpdateCombat.cpp",
@@ -30,18 +35,13 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/AI/EnemyTargeting.cpp",
-      "source_sha256": "641ad7733e6a4fa50c39e947c0215e233fdea10554ee712c4d0ca79f7b641adf",
-      "public_sha256": "af6661ab809d8ee63f207b00d24d4b5b5ff26cd412ee68c3b282153acb7bfb31"
+      "source_sha256": "9ec077f45002b4f977e35e02ce355e23eff508f370424b49ab3f07da4fbe85d3",
+      "public_sha256": "4f98c5f4e7b0fda5621037252a35de9e395fe70e5cb3a4f3a646593ed901dcd8"
     },
     {
       "path": "Source/ECHO/Private/Enemy/AI/MinionUpdateCombat.cpp",
       "source_sha256": "6d7ada57175f2ba3b8b331be37c1118a980d0a7877d7e08c861bdc741194f43f",
       "public_sha256": "dd0de1fa4e0ab9cf7bd17662a6c245c326381cbb2b3faa8d6de04d60e2ead75c"
-    },
-    {
-      "path": "Source/ECHO/Private/Enemy/Abilities/ActionAbility.cpp",
-      "source_sha256": "f338c0eabc34cd258fa670a818c21ab84dbe6d48ce4d37024228f416ce873019",
-      "public_sha256": "a856fb2f461012781538dabc85c7146c6de414ce1f57c8cfca1008a66d9f79b1"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/BossAfterimageWindow.cpp",
@@ -74,14 +74,19 @@
       "public_sha256": "50ff04306811b630a7a0439ab63912c82b2f99112471393a725ade6649f3545f"
     },
     {
+      "path": "Source/ECHO/Private/Enemy/Animation/BossExcaliburHit.cpp",
+      "source_sha256": "505dd20037620816fa240da2746f63f0fa08b5fd551de0ad4ebfffa72ec17876",
+      "public_sha256": "505dd20037620816fa240da2746f63f0fa08b5fd551de0ad4ebfffa72ec17876"
+    },
+    {
       "path": "Source/ECHO/Private/Enemy/Animation/BossFaceTarget.cpp",
       "source_sha256": "c26b5bff299970a17c4028636497187291c1a496c36036b2ac9d062de338ca98",
       "public_sha256": "15440fe9d79d18a52917c2595a53e27b7dd437a2b2255a40ea8ebb09473fa260"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/BossSwordAura.cpp",
-      "source_sha256": "666b17a1261196d4e09ae45c78970bfb0760ca342c8fe74b7947389cfb4788c0",
-      "public_sha256": "6a43b4455ad46eed43bc156be64f57ffd8889dfcb8c0cc4e6270d3c004b24e02"
+      "source_sha256": "4a3380e1a3784a78675a150f85ba6ef1c5cab218386b7994efef24f38eb44720",
+      "public_sha256": "7deba440e13738fcc14551979384b1c46f3c2579f0203e6d7b5cc9d34f58d9bb"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/EnemyAfterimage.cpp",
@@ -90,8 +95,8 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/EnemyAfterimageTrail.cpp",
-      "source_sha256": "1eddd07f4c1e3497542d2223c60d619c844673da5d13c1097c0fd2851dcb12c9",
-      "public_sha256": "14340bec18137ce3e6fd09147b9814b85d2b5c36f5385505220f7d3e7d735021"
+      "source_sha256": "85bea829409431821b48a0e3f4964217f7d936346b439d5ee5625aa8959c03b2",
+      "public_sha256": "280f531166dad6fabd155306be2b8bce4a5edc04480bea5951ed9202800b5614"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/EnemyDeathFade.cpp",
@@ -105,8 +110,8 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/EnemySoundNotify.cpp",
-      "source_sha256": "a9a28427c006c4e8cd30b3237ab07bd0f6e21049aca1c960a02e8d56a6605d06",
-      "public_sha256": "a9a28427c006c4e8cd30b3237ab07bd0f6e21049aca1c960a02e8d56a6605d06"
+      "source_sha256": "6f0f6cd7ff6f733f6c3b2396329b0c6eed8d08d481c7f3911605f462d7c0e567",
+      "public_sha256": "0869728f8dbe79021b2bba68a79f24180d08e0107fc1596914ed2117a05f3c85"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Animation/EnemySwing.cpp",
@@ -130,8 +135,8 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossApproach.cpp",
-      "source_sha256": "85cabc42cd06766305ea295b6aa766d8feaf35a1d6c2ba1047b568e4763a02bc",
-      "public_sha256": "85cabc42cd06766305ea295b6aa766d8feaf35a1d6c2ba1047b568e4763a02bc"
+      "source_sha256": "58f61a4366b851aba9b39739d89bd2c4aa460ba87d7a69ce55e304fe8039d3a1",
+      "public_sha256": "58f61a4366b851aba9b39739d89bd2c4aa460ba87d7a69ce55e304fe8039d3a1"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossCrowd.cpp",
@@ -140,8 +145,18 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossEnemyCharacter.cpp",
-      "source_sha256": "ebdd5c7a7362c6228ebfb268c28b809952eff7ca27a9a3910e1a8a5dcab23bd2",
-      "public_sha256": "06908cebabc5843f239c3bfa601f0be62b7501d33abbaf66785f39bec9b99552"
+      "source_sha256": "6a43b5e4337c3f6698a09996c4c3990238a4d8bd894d8801f62fa8da81e0bd98",
+      "public_sha256": "056b7d94b60feee4f9b2eefb97fa35564615e43d9baaea452e98cdf43ba01747"
+    },
+    {
+      "path": "Source/ECHO/Private/Enemy/Boss/BossIntroBlade.cpp",
+      "source_sha256": "c331d324b081a5991374e041a904610ca334e1b59ca273ab37e342ed4ae5ebea",
+      "public_sha256": "dfc9c40033fa2b7fb2bfbad0378644d31c89de336b7533661aca3c1d04f518fe"
+    },
+    {
+      "path": "Source/ECHO/Private/Enemy/Boss/BossIntroShade.cpp",
+      "source_sha256": "5274ed9402546f6d0ddae5184c67ca3c5bb26e335ba7dc4d2e4074df4e90145a",
+      "public_sha256": "5274ed9402546f6d0ddae5184c67ca3c5bb26e335ba7dc4d2e4074df4e90145a"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossObservation.cpp",
@@ -150,23 +165,23 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossPosture.cpp",
-      "source_sha256": "2583f3c6a80c8b0e6487d052c330e2edddff3d0cdd4f41542e73dfd25b9d6c58",
-      "public_sha256": "d2ca90281043eb8a87810d52a539b12a30b2c3b20bea787a9ce6431ed9ad47c6"
+      "source_sha256": "1b06fd11357837fb2db3ec33dbb9947b26a573f00f87fb11da0928d3025561c9",
+      "public_sha256": "563cec45806f155502e5f30f5c9e1a1eb9c03fc4526f24a447046f70ee57962f"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossShadow.cpp",
-      "source_sha256": "7375f4ee57a2ef862eddd009a79c57f1f8406bece7818a80524553b462e47e32",
-      "public_sha256": "d9dc90d289ff8abfd0d8b3ec2e0e97d0d0864a5a7862518741ba9d50ae40afd6"
+      "source_sha256": "5008eb8fd168c11923bc9269b778ef003b167df0ac4f86249257a8f1a04fb503",
+      "public_sha256": "4503e72c454384fb645948132c22039027d2e6f69bda289b45600d8f9909c351"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossShadowStep.cpp",
-      "source_sha256": "81828b1c84ffe87e8bb8546c7ed9702dedf88589a455dd587a78bf8a21ccd1bc",
-      "public_sha256": "74d75b66adf96a7f47ccdc6f0417b3d98124e320a57db320cc32ff86bb55a3ce"
+      "source_sha256": "d9b1656409caf65b853a334ee58bc0b1597b2d5198ca91bf8513aa2db35995b6",
+      "public_sha256": "a3b2c256645eaefdef1999f941de9129d05c277f5ad8a6877a1002bc171fbacb"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossShadowSummon.cpp",
-      "source_sha256": "b9abb34b32c8f4ab99f78c1bc6e039ddff82a04e1a76adc2a3e08d042ef43f6c",
-      "public_sha256": "7a81791b19ad129e0d9cc9473c46ca89d1fa6dd8cf7547c931648c4238d66e67"
+      "source_sha256": "0ad5d4f5c73b3510f08ea64b64d2ece1b8506fe7599c628a39397ef49b1d6602",
+      "public_sha256": "48b824ff8f5b54ae0c34f77d508cfbd8d78884c5b1f40557f4d8f167c7fd21b5"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Boss/BossSpacing.cpp",
@@ -175,18 +190,18 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Combat/Combat.cpp",
-      "source_sha256": "13553b60de515c0745605d00b2c4b6e3b11dc16ab90cf97d3742b40259d67ad9",
-      "public_sha256": "5e324d60a091e4db9df0b20bed3b5d3e73f7ee8078a7d12790c1b688447f6036"
+      "source_sha256": "99fcb5d67f53591217fcf9a66cc32ad3564ebd576cd5d76d402c893f586845c8",
+      "public_sha256": "846aa74c4f05c0148eb0bdfbbcc843621b52d602b69a374b73997a39849ee3d8"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Combat/Defense.cpp",
-      "source_sha256": "3a1750dc16d3319aa6bb1fd8dba523f0241b1a332ecd1c4ca3e212e4626583ad",
-      "public_sha256": "738af44bd537069e4cc98650b2ac53d4383ea925c0cd2beb85cf2e175c8ab8fb"
+      "source_sha256": "5f7dda40a38606985c40c65fefa0fbf96ece0c0ca7969de3dd03e3bada541dff",
+      "public_sha256": "1361c3c3d827d362df6c0d1314601d3f063f1628c919bbf7e627fc9cb2fcd5f1"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Combat/EnemyBomb.cpp",
-      "source_sha256": "82d781270425bfc8f3f20ba217482300d2cc64fe9a8346b8ff84ebfeca401055",
-      "public_sha256": "5ed47f5ae0f15644315bbed236031a91d44ba12999260fe344e613b7aa4ccb7a"
+      "source_sha256": "829f10da438a92cba73d2709ca9e10289438be1a119100785c10ef145a0a3045",
+      "public_sha256": "aa2ece34d72279cab38afc2e03e4a35c87551cd5ac9aae6193cf6946d290b363"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Combat/EnemyHitEffect.cpp",
@@ -195,8 +210,8 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Core/EnemyCharacterBase.cpp",
-      "source_sha256": "e41c914d4dd9aecab9e240a64e05f21120b4a98c373a94f12c85e93d965e6c06",
-      "public_sha256": "8f2e37670e4a090de5e2c59f25cce0b501015e65e58b6dc954a2349bacecb132"
+      "source_sha256": "de52e2c1463a930c0759777b5c0333bb1439de48e1be7782b4159b0a7d8dd9be",
+      "public_sha256": "7abd985686f497ecf1eead719beaca8d137de4e382b2b7ed9e318377274f8226"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Core/EnemyTraversal.cpp",
@@ -205,28 +220,33 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/Minion/FlyingMinion.cpp",
-      "source_sha256": "2bbde27cf38d6999861e79dda40db5caab46ca9727f40da3dfc20c460402e039",
-      "public_sha256": "e44366d13761bdd3e84b4b283a407e93c9a112ffe4341e4f0ec8ff545d7dcd54"
+      "source_sha256": "8197a7b1c644e739a449f90db2643158e180eb706a8b5c5c1d59cfa8a0564d25",
+      "public_sha256": "7b711903b7dff0ba9473b515ada77c42924715a842c891db48043a060b160b0e"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Minion/MinionCombatDirector.cpp",
-      "source_sha256": "6d877fd9188f86391eea50fd160fe746d34781e667fc4b8d257b7031c9311265",
-      "public_sha256": "15f347aa0da84d951b33560b02634d150d055681bad6186032351952c8139774"
+      "source_sha256": "dc78ab6aa2c8b06a3493a67cd10e88000926c6c31d8662a274c8e71e1f8300ab",
+      "public_sha256": "376e7f0280dc54acc8b2708b9bdbab83f748178f75f1649aef8dff455e085ad8"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Minion/MinionEnemyCharacter.cpp",
-      "source_sha256": "e7dd7ab2f0e4369410d01497675e975a2657da6cea2264c3b9d22e29c06222e5",
-      "public_sha256": "d9df7176652e06e6fb847b122384fd7eca67e9aa5aceaf6a21e1f3a627945df4"
+      "source_sha256": "ac79ba88747a6ee1078ed5fb4277da174513f81e8b4f7f7d2fbfc1fdc0fa055f",
+      "public_sha256": "0f5d5eddc9360db5dff06061dd47b08f1905083ff1ebb7c35acc9de218823fc8"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Minion/MinionFormation.cpp",
-      "source_sha256": "dc3143f1943a3ebf00c41d94e4acc7c8ef61cd10e0a070b22d7682cbed80fe60",
-      "public_sha256": "f8b8a55d179d1a815488276a80769df3ad1a6ff27963ae93d8d3c05291611e16"
+      "source_sha256": "c265f6fc01ceaf8ff61e8a78e14dca7f3d554cb31e3481a036198e657487f15e",
+      "public_sha256": "8de0fb244c7e3249226c0452301095517bfdb5039372005a7c1ee354259c6894"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Minion/MinionParryResponse.cpp",
       "source_sha256": "67fe55c01eb485171a7512fa7a577ea31c22fe527307c6948e8932cc97b64ebd",
       "public_sha256": "5b6900fd775b7de8da7f230f82cfe4afca7ca4fa5a55591d89e580726d8dde5e"
+    },
+    {
+      "path": "Source/ECHO/Private/Enemy/Minion/MinionShieldBody.cpp",
+      "source_sha256": "19a90c1d589eb55d76cad693cf920ae87812e0ca0f20f7759612f4316e68b23a",
+      "public_sha256": "19a90c1d589eb55d76cad693cf920ae87812e0ca0f20f7759612f4316e68b23a"
     },
     {
       "path": "Source/ECHO/Private/Enemy/Spawning/BossEncounterSpawner.cpp",
@@ -245,8 +265,13 @@
     },
     {
       "path": "Source/ECHO/Private/Enemy/UI/EnemyHealthWidget.cpp",
-      "source_sha256": "7e48ea76f9547a58fd6d598f15a7deff7cd62b621d878bc859afb035e87e3704",
-      "public_sha256": "663d749fd4af4b3565cab8ff0c653b92c96ff497a35feb94684e33151c6eb5a6"
+      "source_sha256": "bb6b32e3a16ac9e834b66d570e5bdb52ba45c5ca9e58c9c215cd55de671575ad",
+      "public_sha256": "0564c8505accf818b9b810ed41ad42243535806fc4b7ee360cd403b9d9b2137d"
+    },
+    {
+      "path": "Source/ECHO/Public/Enemy/Abilities/ActionAbility.h",
+      "source_sha256": "bcef2487f93e5da921cc42908a0cd91d6610f00f55ec04af6530a2be27470bef",
+      "public_sha256": "747ccf6124b9a59dbf70c275a9d1d07aa4775cd0777055720919dd841c487942"
     },
     {
       "path": "Source/ECHO/Public/Enemy/AI/BossAIController.h",
@@ -255,8 +280,8 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/AI/BossPeformAction.h",
-      "source_sha256": "e915ae7a471b6d0d331122abbebc9f68ed73079793fd546748192872472d0ade",
-      "public_sha256": "01c9236e5f6ec2bd39e874a570723affee77716dc6338e29f401eb4a69f62e4e"
+      "source_sha256": "e6cf5b44a002f170ba734ae0cff426989aa5eee8b0b1477861ec4460bf2f91ae",
+      "public_sha256": "44082b356a1fed706732f5e9587bdd4f4185083fe08aae2ee874c4d39846642b"
     },
     {
       "path": "Source/ECHO/Public/Enemy/AI/BossUpdateCombat.h",
@@ -275,18 +300,13 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/AI/EnemyTargeting.h",
-      "source_sha256": "f23eedfba12ea66cf7e614926edc52a83413bd703c06150019a3ed61a2dcf128",
-      "public_sha256": "f3599f3b8a1b2ccfa9913ab37a88a50cb2671b9c3dafa8c0dd18c98a815fa31b"
+      "source_sha256": "0b05fc0b5cb28f10464145ec9e35427cf6d7f95ed14a26e4da6c70cbfdf6905c",
+      "public_sha256": "8fa0e5c33572ebe6633a9e607ad38d16f304e4725ec9d516278c28bb104220aa"
     },
     {
       "path": "Source/ECHO/Public/Enemy/AI/MinionUpdateCombat.h",
       "source_sha256": "9869c06e8e2f03f764ae3e993f0280d582ef31b1ba2aac791777f259ae885432",
       "public_sha256": "dc15b106763f38512e28d1b31d89f316a067e47b53d29cf94a3d216d53b57b7b"
-    },
-    {
-      "path": "Source/ECHO/Public/Enemy/Abilities/ActionAbility.h",
-      "source_sha256": "bcef2487f93e5da921cc42908a0cd91d6610f00f55ec04af6530a2be27470bef",
-      "public_sha256": "747ccf6124b9a59dbf70c275a9d1d07aa4775cd0777055720919dd841c487942"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Animation/BossAfterimageWindow.h",
@@ -319,14 +339,19 @@
       "public_sha256": "db027b077e7769c3f927f30f27ad27780773bc0b21c5e5b6f266e192c5719050"
     },
     {
+      "path": "Source/ECHO/Public/Enemy/Animation/BossExcaliburHit.h",
+      "source_sha256": "8c8ae01930488838cafb6d9027a323c2d8f837a360ffc0c6092de133d37a4a67",
+      "public_sha256": "8c8ae01930488838cafb6d9027a323c2d8f837a360ffc0c6092de133d37a4a67"
+    },
+    {
       "path": "Source/ECHO/Public/Enemy/Animation/BossFaceTarget.h",
       "source_sha256": "0971462a69293fd0fc143f2c1b1db2f7b00e1a330a46701f8cf37b99e55fff93",
       "public_sha256": "e4af9ebac93c820922775e9966ea76f3e42b76d5cb3e768f682c38ea015fa1dc"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Animation/BossSwordAura.h",
-      "source_sha256": "ef4a2c2e32027139a9d9244b517ac0e0ad3e34dacbeca4c08710330c90b5dc0f",
-      "public_sha256": "821a8d15c42a1a477db4b7d3b8c4497d906a60f84083860ed3066b65f9b1565b"
+      "source_sha256": "5838da44d3bddab8db7519ed65ef1d377b1a9ef4699afe6dabc0120bcf940765",
+      "public_sha256": "4763d7a5b63e99a67586dea1b127e34a54ef6895939f92a176895ee773936470"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Animation/EnemyAfterimage.h",
@@ -350,8 +375,8 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Animation/EnemySoundNotify.h",
-      "source_sha256": "b07bb42412f8ee9135d72a2c8bb9193630ef7e8594f95e977cc4100887c11490",
-      "public_sha256": "0fd8fa33aa4471117261f82b8676bf1ff6f654c039ab68a9b429db7da83803e2"
+      "source_sha256": "ed6fbfae869e5062524642c9fe231ca76cce7912971d708db4962a8838203f34",
+      "public_sha256": "fe9b60c9d31d7aea163252e4ab938c11d28b174405c0956c696ed7f2c99c8eb8"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Animation/EnemySwing.h",
@@ -370,8 +395,13 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Audio/EnemyAudio.h",
-      "source_sha256": "3a76f84a86853d1cd1a0c160b9caddca24e9bf963f033ea494a8dca27eb1d30d",
-      "public_sha256": "3a76f84a86853d1cd1a0c160b9caddca24e9bf963f033ea494a8dca27eb1d30d"
+      "source_sha256": "99d09afaa1b24114a29b11c1459b982bfa5f1c326442789a860ce2f4b646857b",
+      "public_sha256": "6ee9ffecdda80ebf51c108ce055b67b18ddcfbfff67c7367362544648fd5c2d8"
+    },
+    {
+      "path": "Source/ECHO/Public/Enemy/Audio/EnemySoundTypes.h",
+      "source_sha256": "8a68944bd5719707d353b80271a426bd673c02ccd25c8ddef18fe7e212f63713",
+      "public_sha256": "8f4f5ce2afea034a2e37fb74b00397d899817a329aec84f630776a99d7d61655"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossApproach.h",
@@ -390,8 +420,8 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossEnemyCharacter.h",
-      "source_sha256": "5f62f737495b9de2a9a1d7404648a1a04df0721f0d7b49006f02f3acc47961e2",
-      "public_sha256": "6323ccba40aa0b68fcd2697a7925de1954d46bd0cb901963e0c65cc11298109d"
+      "source_sha256": "deaaa2daff8f82f6efdbf7b5a8b613e04096b70baf6382782de5c5c89605173b",
+      "public_sha256": "4a187ec9d2ae74a4a67110327ff2919becf7ec973c633cd4b1aa5f1a04c9ec3b"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossObservation.h",
@@ -400,18 +430,18 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossPosture.h",
-      "source_sha256": "b6f4f4ca6b4d65ae7c575b5e277eb9235ce46999479a3fc94e8c380abfd8a62e",
-      "public_sha256": "f847466708f20a1940b7fb50b7ebc215972fd55f8b5289602ebcc2a4b08e858a"
+      "source_sha256": "5e8ceca12c1a5a63f618b577d6367e5f72d6cc4370a86041b8f91daa4e861137",
+      "public_sha256": "0115847c8a044d52e8193634714802c51b6b51d9a0a76734b36da54572385f54"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossShadow.h",
-      "source_sha256": "446b70fcbf13e19bbc9294826a960213394f2567137979c240ad23b2133408e8",
-      "public_sha256": "fd9e1b842a1d8fd9dc2f054d0fe7c4d633491f4e7cb1be413df5c51f5f97a726"
+      "source_sha256": "4f13aa1cb281259509ee6c891dcb4d73ea99d190cb8bb3abc62bdf3cd2525b05",
+      "public_sha256": "17c9d19c8b07ef6c4a2c44ce9de6a2f1b624767ec28b6cc5ac52f361b300e00a"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossShadowSummon.h",
-      "source_sha256": "e6e1e30e82b6cccbf9fcf0de795db640bd5eebf23a8d3d265ec71da70a28d4f8",
-      "public_sha256": "5e2e71d7debdb3b645bcf0730e7afedc74ad07c7c3e6a9126db36234c3d04553"
+      "source_sha256": "4d941a5c6d2d79d19b907341586e88acbf2661ef25aa49b5fe7c0ddbd98a78f6",
+      "public_sha256": "eb99a54bff9227a0d4749b9a475506079ee52f35a20dec1cfff99c26c6e59369"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Boss/BossSpacing.h",
@@ -420,18 +450,18 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Combat/Combat.h",
-      "source_sha256": "276b6efb4576405e246988483a5962318e3d4b745cb86a6f7f4d94cf7231533a",
-      "public_sha256": "c2400c2bddb245dd72c25a349f5efb3291aa1a664f851cc1b3758a98593e056b"
+      "source_sha256": "ee4985e953577f516e3ca284bd04c87e9dbcd42d9e291da1fba7d6d72994b0b1",
+      "public_sha256": "ca31337b5470a43992c0bdc21e1a30aeefef21c37da00911064630c4b26aa456"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Combat/Defense.h",
-      "source_sha256": "025a68f4ba525f131a784a9326448b458cc8560ac45e640015c4999cba87673e",
-      "public_sha256": "b9647819adfc42f1845c932f68a70a5ca3f579bf09267f120aefdf9a3190dfc5"
+      "source_sha256": "2cd726849685f4673cc451d5c29bfc5339e6e8995cfbb8477341aa433d83233b",
+      "public_sha256": "ebf3d033e84ae672e61ca69b27326c9de9e2110696ebfb8c644d35f42473a0d5"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Combat/EnemyBomb.h",
-      "source_sha256": "1e70c7a6122a9164bb8fea62a4a7ba7efcccc55e4e67cb29535fa35ac25cd422",
-      "public_sha256": "abdbf26851e876bd50a2c55915c6be439016884f943f9750e3f181ebd1fb4049"
+      "source_sha256": "60ae2217ed111842a91a83d0ff6341c265a0a3c1eefa1ec4cfe504fe2c7a87bd",
+      "public_sha256": "d376befb2d10835865c8fe2c5921592ce32e891e7a467b48fd0c6a67ebeaf2c7"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Combat/EnemyHitEffect.h",
@@ -460,23 +490,28 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/Minion/MinionCombatDirector.h",
-      "source_sha256": "086c9cbae5d3db34557ebb6c39140a53d015e398a17b0400d55a62a01740b7c9",
-      "public_sha256": "590de7c56418e9f564789832928a5cda04cc6555ffe8148c6e4ce58fcb89c177"
+      "source_sha256": "54ca997de0f742470bb79c5d329ced832571c30e61dcc91a1dbe3bd421a7fba5",
+      "public_sha256": "50882738b2cd191b9d2388b0c2e892bd305d48e40b94af3b6d2cb4e118084264"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Minion/MinionEnemyCharacter.h",
-      "source_sha256": "a20b540efa8375f912b3e1384cec1f2f9c7d2e952732fd70329430b48004ee94",
-      "public_sha256": "66006948401d0378e05f8169fc6dfc18ab4285a4a872d55af2fbc096c1710e9a"
+      "source_sha256": "482ae894be2b8d94d6af14f50b5514145782886680cb5d52a7911c1f14c7aebb",
+      "public_sha256": "b467bfc993768ed1ea370212e84fead2135f640bff72840ea495a2a184473726"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Minion/MinionFormation.h",
-      "source_sha256": "669dd1bf0eb16e65bf845237fdfdafd1edc9d470e5f7379126d7e4435a184dde",
-      "public_sha256": "09b22eaf469b0041c89238b62802828e247da3182595019ddcc78e2103065112"
+      "source_sha256": "d7f930ffd11b08de5c759add5049159de074d9bfc12640abcbbd99f3bcb5d26c",
+      "public_sha256": "bda7f97f62b5770f78fc3a8e940f1a8bf5fdebdbbd8c3bd479b91fec42057360"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Minion/MinionParryResponse.h",
       "source_sha256": "e03a8c005e87c5b5f2b5d76cccddd58d3173436c5d6b96256534d4823aae8959",
       "public_sha256": "6cb23b084bfdc95d6c76c880bf71a65309573ee3030e9db8ad7fed8e448f2dec"
+    },
+    {
+      "path": "Source/ECHO/Public/Enemy/Minion/TerraShieldBody.h",
+      "source_sha256": "bc95f6bb383c08643f67ba125da2503834c35c881bbd9ef97dabaf53a515acc3",
+      "public_sha256": "bc95f6bb383c08643f67ba125da2503834c35c881bbd9ef97dabaf53a515acc3"
     },
     {
       "path": "Source/ECHO/Public/Enemy/Spawning/BossEncounterSpawner.h",
@@ -495,8 +530,8 @@
     },
     {
       "path": "Source/ECHO/Public/Enemy/UI/EnemyHealthWidget.h",
-      "source_sha256": "d22402c6e8cf7091b6b3f5d3783ee11274df4324610d51c83d3194d75bff5f25",
-      "public_sha256": "d2d1b80fb2c093166653616836d34a8437daa3b77832fe98f574b6c33b22ea1a"
+      "source_sha256": "3d968f7abc77db50fbf904bd61ff3c3356593c2d2d909b249adde57f3ebf7336",
+      "public_sha256": "568ca8892a1facdaa2e853b592328cfc5c2a4dc9c385efb47c12eb3f68687d76"
     }
   ],
   "source_state": "Working tree including uncommitted enemy changes"

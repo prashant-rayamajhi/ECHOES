@@ -47,6 +47,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Rush", meta = (ClampMin = "1", DisplayName = "Attack Distance"))
 	float m_attackDist = 140.f;
 
+	//二刀の突進で残す間合い。0なら通常の間合いを使う。
+	UPROPERTY(EditAnywhere, Category = "Rush", meta = (ClampMin = "0", DisplayName = "Dual Rush Stop Distance"))
+	float m_dualStopDist = 0.f;
+
 	//突進できる高さの差。
 	UPROPERTY(EditAnywhere, Category = "Rush", meta = (ClampMin = "0", DisplayName = "Height Limit"))
 	float m_heightLimit = 80.f;
@@ -86,6 +90,9 @@ private:
 
 	//突進で相手に追いつけるか調べる。
 	bool CanCatch(class AEnemyCharacterBase* _enemy, FName _rush, float& _hitEnd, float& _moveStart) const;
+
+	//技ごとに剣が届く停止距離を返す。
+	float GetRushStop(const class AEnemyCharacterBase& _enemy, FName _rush) const;
 
 	//突進を止めて移動設定を戻す。
 	void StopRush(UBehaviorTreeComponent& _ownerComp);

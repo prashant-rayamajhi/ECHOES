@@ -44,11 +44,18 @@ void UEnemyTargeting::ApplyTaunt(AActor* _taunter, float _duration)
 	//最後に受けた挑発の相手と期限を記録する。
 	m_taunter = _taunter;
 	m_tauntEnd = GetWorld()->GetTimeSeconds() + _duration;
-	m_retaliateUntil = 0.;
+	if (enemy->IsA<AMinionEnemyCharacter>())
+	{
+		//新しい挑発より前の被弾は、今回の反撃に使わない。
+		m_retaliation.Reset();
+		m_retaliateUntil = 0.;
+		return;
+	}
+	if (GetRetaliationTarget()) { m_retaliateUntil = FMath::Max(m_retaliateUntil, m_tauntEnd); }
 }
 
 //相手が消えた時や期限が来た時は、挑発を解除する。
-AActor* UEnemyTargeting::GetTauntTarget()
+AActor* UEnemyTargeting::GetLiveTaunter()
 {
 	//現在の挑発相手。
 	auto* taunter = m_taunter.Get();
@@ -64,31 +71,66 @@ AActor* UEnemyTargeting::GetTauntTarget()
 	return nullptr;
 }
 
+//殴り返せる距離では本人を、離れたら有効な挑発を優先する。
+AActor* UEnemyTargeting::GetTauntTarget()
+{
+	auto* taunter = GetLiveTaunter();
+	auto* player = GetRetaliationTarget();
+	if (taunter && player && IsInRetaliationRange(*player)) { return nullptr; }
+	return taunter;
+}
+
+//射撃や追跡の距離ではなく、敵ごとの近接の間合いを使う。
+bool UEnemyTargeting::IsInRetaliationRange(const AActor& _player) const
+{
+	const auto* enemy = Cast<AEnemyCharacterBase>(GetOwner());
+	if (!enemy) { return false; }
+	const float melee = enemy->GetMeleeDistance();
+	const float reach = enemy->IsA<AMinionEnemyCharacter>() ? melee * m_tauntRetaliateScale : melee + m_retaliateMargin;
+	return enemy->GetSquaredDistanceTo(&_player) <= FMath::Square(reach);
+}
+
 //記録した相手と期限を消す。
 void UEnemyTargeting::ClearTaunt()
 {
 	m_taunter.Reset();
 	m_tauntEnd = 0.;
 	m_retaliateUntil = 0.;
+	m_retaliation.Reset();
 }
 
 //分身の攻撃では解除せず、プレイヤー本人に当てられた敵だけ反撃する。
 bool UEnemyTargeting::RetaliateAfterHit(AActor* _attacker)
 {
 	if (!IsValid(_attacker) || _attacker != UGameplayStatics::GetPlayerPawn(this, 0)) { return false; }
-	if (!GetTauntTarget() && !GetRetaliationTarget()) { return false; }
+	auto* taunter = GetLiveTaunter();
+	if (!taunter && !GetRetaliationTarget()) { return false; }
+
+	//雑魚は挑発を残す。プレイヤーが離れたら同じタンクに戻れる。
+	if (taunter && GetOwner()->IsA<AMinionEnemyCharacter>())
+	{
+		if (!IsInRetaliationRange(*_attacker)) { return false; }
+		m_retaliation = _attacker;
+		m_retaliateUntil = m_tauntEnd;
+		return true;
+	}
 	ClearTaunt();
+	m_retaliation = _attacker;
 	m_retaliateUntil = GetWorld()->GetTimeSeconds() + m_retaliateTime;
 	return true;
 }
 
-//反撃の期限を確認する。
-AActor* UEnemyTargeting::GetRetaliationTarget() const
+//本体を追える間は、受けた攻撃を覚えておく。
+AActor* UEnemyTargeting::GetRetaliationTarget()
 {
-	const auto* world = GetWorld();
-	if (!world || world->GetTimeSeconds() >= m_retaliateUntil) { return nullptr; }
-	auto* player = UGameplayStatics::GetPlayerPawn(this, 0);
-	return IsCandidate(player) ? player : nullptr;
+	auto* player = m_retaliation.Get();
+	if (!IsCandidate(player)) { return nullptr; }
+	if (GetWorld()->GetTimeSeconds() < m_retaliateUntil) { return player; }
+	const float chaseRange = m_trackPlayer || m_followTarget ? m_chaseRange : FMath::Max(m_range, m_giveUpRange);
+	const FVector from = GetOwner()->GetActorLocation();
+	if (FVector::DistSquared2D(from, player->GetActorLocation()) <= FMath::Square(chaseRange)) { return player; }
+	m_retaliation.Reset();
+	return nullptr;
 }
 
 //ボスや影も、予約した相手を通常の探索で上書きしない。
@@ -137,8 +179,8 @@ AActor* UEnemyTargeting::PickTarget(bool _minion)
 		if (IsAvailableClone(ghost)) { return enemy->m_combatTarget; }
 		return IsCandidate(enemy->m_combatTarget) ? enemy->m_combatTarget.Get() : nullptr;
 	}
-	if (auto* player = GetRetaliationTarget()) { return player; }
 	if (taunter) { return taunter; }
+	if (auto* player = GetRetaliationTarget()) { return player; }
 
 	//挑発がなければ影は元の担当に戻る。
 	if (m_lockTarget)

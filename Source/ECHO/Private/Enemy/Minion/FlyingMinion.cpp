@@ -88,6 +88,10 @@ void AFlyingMinion::HandleHealthDepleted()
 	GetCapsuleComponent()->SetCollisionResponseToAllChannels(ECR_Ignore);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
-	GetCharacterMovement()->bRunPhysicsWithNoController = true;
-	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	auto* move = GetCharacterMovement();
+	move->bRunPhysicsWithNoController = true;
+
+	//接地後にBPの飛行モードへ戻ると、死亡した体が床から浮いてしまう。
+	move->DefaultLandMovementMode = MOVE_Walking;
+	move->SetMovementMode(MOVE_Falling);
 }

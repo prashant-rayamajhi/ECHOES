@@ -110,6 +110,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI", meta = (ClampMin = "0.01"))
 	float m_fillSpeed = .7f;
 
+	//HPが減った時の表示速度。0ならすぐに反映する。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI", meta = (ClampMin = "0"))
+	float m_dropSpeed = 0.f;
+
+	//同じHUDにある体勢ゲージが現在値へ追いつく速さ。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI", meta = (ClampMin = "0.01"))
+	float m_postureSpeed = 12.f;
+
+	//体勢崩れの瞬間にゲージを光らせる秒数。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI", meta = (ClampMin = "0", Units = "s"))
+	float m_breakFlashTime = .48f;
+
+	//体勢崩れ中に、立ち直りまでの時間をゲージに表示する。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy|UI")
+	bool m_showBreakRecovery = false;
+
 	//フェーズ2でBPのオーラ演出を繰り返す。
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Enemy|UI", meta = (BindWidgetAnimOptional))
 	TObjectPtr<UWidgetAnimation> m_phaseAura;
@@ -124,6 +140,20 @@ public:
 	TObjectPtr<UImage> m_phaseGlow;
 
 private:
+	//ボスHUDにまとめた体勢ゲージ。
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> m_postureBar;
+
+	//体勢崩れの瞬間に重ねる画像。
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> m_breakGlow;
+
+	//体勢崩れの光が消えるまでの秒数。
+	float m_breakFlashLeft = 0.f;
+
+	//体勢ゲージに表示している割合。
+	float m_postureShown = 1.f;
+
 	//前回の残量。変わった時だけBPに渡す。
 	float m_lastCharge = -1.f;
 	//前回は立ち上がり中だったか。

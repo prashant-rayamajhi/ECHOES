@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
-#include "Enemy/Audio/EnemyAudio.h"
+#include "Enemy/Audio/EnemySoundTypes.h"
 #include "EnemySoundNotify.generated.h"
 
 //モンタージュや移動アニメーションの指定位置で音を鳴らす。

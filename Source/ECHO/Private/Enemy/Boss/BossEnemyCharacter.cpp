@@ -22,6 +22,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/ActionCharacter.h"
@@ -49,16 +50,18 @@ const UStaticMeshComponent* ABossEnemyCharacter::GetGuardShield() const
 	return m_tacticShield->IsVisible() && m_combat->m_bGuarding ? m_tacticShield.Get() : nullptr;
 }
 
-//近くの攻めには盾、離れた敵には矢を検討する。
+//相手の動きと距離を見て、追跡か火球を選ぶ。
 void ABossEnemyCharacter::TryTactic(AController* _controller)
 {
-	if (m_arrowAction.IsNone() || !CanDecide() || !GetPendingComboId().IsNone()) { return; }
+	if (!CanDecide() || !GetPendingComboId().IsNone()) { return; }
 	auto* target = m_combatTarget.Get();
 	auto* ai = Cast<AAIController>(_controller);
-	if (!ai || !ai->LineOfSightTo(target)) { return; }
+	if (!ai || !IsValid(target) || !ai->LineOfSightTo(target)) { return; }
 	if (!m_shieldMove.IsNone() && GetReadyAction(m_shieldMove) && RequestAction(m_shieldMove)) { return; }
+	if (m_summon->TryChaseBlink(*this, *target)) { return; }
+	if (m_arrowAction.IsNone()) { return; }
 
-	//射程に入っていて視界が通る時だけ、接近する前に矢を選ぶ。
+	//射線が通り、火球を使える距離かを調べる。
 	if (!GetReadyAction(m_arrowAction))
 	{
 		//近くで攻められ続ける時は、一歩引いて射線を作る。
@@ -109,6 +112,7 @@ void ABossEnemyCharacter::BeginIntro()
 {
 	if (!IsCombatActive()) { return; }
 	m_intro = true;
+	SetIntroSwordVisible(false);
 	CancelAction();
 	m_spacing->Stop();
 	SetState(EEnemyState::Suspended);
@@ -119,13 +123,41 @@ void ABossEnemyCharacter::BeginIntro()
 	}
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
+	if (m_introShade && m_introShadeTime > 0.f)
+	{
+		//カットシーンの最初のフレームから未完成の鎧を用意する。
+		BeginIntroShade();
+	}
+
+	//登場シーンの足元に、BPで選んだ煙を出す。
+	if (m_introEffect && GetNetMode() != NM_DedicatedServer)
+	{
+		const float halfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const FVector feet = GetActorLocation() - FVector::UpVector * halfHeight;
+		const FVector scale(m_introEffectScale);
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, m_introEffect, feet, GetActorRotation(), scale);
+	}
+}
+
+//登場中だけ、シーケンサーから右手の刀を表示する。
+void ABossEnemyCharacter::SetIntroSwordVisible(bool _visible)
+{
+	IntroSwordVisible = _visible;
+	if (HasActorBegunPlay() && !m_intro) { return; }
+	for (auto* part : GetComponentsByTag(UPrimitiveComponent::StaticClass(), m_approach->m_swordTag))
+	{
+		if (auto* mesh = Cast<UPrimitiveComponent>(part)) { mesh->SetVisibility(_visible, true); }
+	}
 }
 
 //演出が終わったら、歩行と戦闘の判断を戻す。
 void ABossEnemyCharacter::EndIntro()
 {
 	if (!m_intro) { return; }
+
+	EndIntroBlade();
 	m_intro = false;
+	EndIntroShade();
 	if (m_state != EEnemyState::Suspended) { return; }
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	SetState(EEnemyState::Alive);
@@ -335,7 +367,7 @@ bool ABossEnemyCharacter::IsActionAllowed(const FEnemyActionData& _action) const
 	if (m_approach && !m_approach->HasDrawn()) { return false; }
 	if (_action.m_actionId == m_ultimateAction && !m_ultimateAction.IsNone())
 	{
-		const bool phaseReady = m_arrowAction.IsNone() || m_bossPhase == EBossPhase::PhaseTwo;
+		const bool phaseReady = m_bossPhase == EBossPhase::PhaseOne || m_bossPhase == EBossPhase::PhaseTwo;
 		return phaseReady && !IsA<ABossShadow>() && m_ultimateCharge >= 1.f;
 	}
 
@@ -439,6 +471,7 @@ void ABossEnemyCharacter::ResetEncounter()
 //終了時にタイマーや登録を解除する。
 void ABossEnemyCharacter::EndPlay(const EEndPlayReason::Type _reason)
 {
+	EndIntroShade();
 	GetWorld()->GetTimerManager().ClearTimer(m_transitionTimer);
 	if (GetWorld() && m_spawnHandle.IsValid())
 	{
@@ -466,7 +499,11 @@ float ABossEnemyCharacter::TakeDamage(float _damage, const FDamageEvent& _event,
 {
 	//致命傷によるフェーズ切り替えでは体勢を減らさない。
 	const EBossPhase phase = m_bossPhase;
-	const float taken = Super::TakeDamage(_damage * FMath::Clamp(m_takenScale, .1f, 2.f), _event, _instigator, _causer);
+
+	//崩れた後の追撃は、通常時よりHPを削りやすくする。
+	float scale = FMath::Clamp(m_takenScale, .1f, 2.f);
+	if (m_defense->m_bGuardBroken) { scale *= FMath::Clamp(m_brokenDamageScale, 1.f, 2.f); }
+	const float taken = Super::TakeDamage(_damage * scale, _event, _instigator, _causer);
 	if (taken > 0.f && phase == m_bossPhase && IsCombatActive()) { m_posture->Hit(taken); }
 	return taken;
 }

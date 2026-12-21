@@ -19,6 +19,9 @@ public:
     //影の周りに煙を出す部品を用意する。
     ABossShadow();
 
+    //AIが操作を始めた後も、弾を通す相手を区別する。
+    TWeakObjectPtr<ABossEnemyCharacter> m_summoner;
+
     //生成直後に相手と活動時間を決める。
     void Setup(AActor* _target, float _life);
 
@@ -100,6 +103,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Combat", meta = (ClampMin = "1"))
     float m_joinLimit = 12.f;
 
+    //遠い相手に近づけない影を消すまでの秒数。
+    UPROPERTY(EditDefaultsOnly, Category = "Shadow|Combat", meta = (ClampMin = "1", Units = "s"))
+    float m_stallLimit = 4.5f;
+
     //コンボ終了後に追加する待ち時間の最小値。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Combat", meta = (ClampMin = "0"))
     float m_waitMin = .2f;
@@ -135,6 +142,15 @@ private:
 
     //本体が振り終わるまで次の攻撃を待つ時刻。
     double m_followTime = 0.;
+
+    //時間差を付けた本体の攻撃番号。
+    int32 m_followSerial = INDEX_NONE;
+
+    //遠くに相手がいるのに動けていない時間。
+    float m_stallTime = 0.f;
+
+    //移動が止まった影を片付ける。
+    void CheckStall(const AActor& _target, float _delta);
 
     //本体から渡された追撃を出せる期限。
     double m_strikeEnd = 0.;

@@ -7,6 +7,7 @@
 class ABossShadow;
 class ABossEnemyCharacter;
 class UAnimMontage;
+class UNiagaraSystem;
 
 //分身の数に合わせて、連携する影を最大二体呼ぶ。
 UCLASS(ClassGroup = (Enemy), meta = (BlueprintSpawnableComponent))
@@ -23,6 +24,10 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shadow|Debug")
     FName m_echoState;
 
+    //瞬間移動を見送った理由をPlay中に表示する。
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Shadow|Debug")
+    FName m_blinkState;
+
     //一定間隔で分身を確認する。
     UBossShadowSummon();
 
@@ -38,6 +43,9 @@ public:
     //本体のコンボの切れ目を記録する。
     void PlanAfterAttack();
 
+    //相手が走って離れる時に、安全なら瞬間移動で追う。
+    bool TryChaseBlink(ABossEnemyCharacter& _boss, AActor& _target);
+
     //交代できる位置にいる影だけ、次の一撃を少し待つ。
     bool CanCover(const ABossShadow& _partner) const;
 
@@ -50,6 +58,34 @@ public:
     //入れ替えに使う短い足運び。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Swap")
     TObjectPtr<UAnimMontage> m_swapMove;
+
+    //フェーズ2で、近づく時と危険な時の短い瞬間移動を使う。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink")
+    bool m_enableBlink = false;
+
+    //瞬間移動の前後に出す煙。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink")
+    TObjectPtr<UNiagaraSystem> m_blinkSmoke;
+
+    //瞬間移動の煙の大きさ。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink", meta = (ClampMin = "0"))
+    float m_blinkScale = 1.f;
+
+    //この範囲に相手がいる時だけ、瞬間移動で間合いを詰める。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink")
+    FVector2D m_blinkRange = FVector2D(470.f, 1050.f);
+
+    //相手がこの速さで離れる時は、突進に加えて瞬間移動も試す。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink", meta = (ClampMin = "0"))
+    float m_blinkChaseSpeed = 220.f;
+
+    //急いで逃げる必要がない時に使う退避技。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink")
+    FName m_safeRetreat;
+
+    //退避で一度に移動する距離。
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Blink", meta = (ClampMin = "100"))
+    float m_blinkRetreat = 380.f;
 
     //同じ戦闘で連続して入れ替わらないための秒数。
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shadow|Swap", meta = (ClampMin = "1"))
@@ -253,6 +289,9 @@ private:
 
     //壁、相手の攻撃、コンボの順に交代できるか調べる。
     bool TryStep(ABossEnemyCharacter& _boss, double _now);
+
+    //床と移動方向を調べて、短い接近か退避を行う。
+    bool TryBlink(ABossEnemyCharacter& _boss, AActor& _target, bool _retreat, double _now);
 
     //離れた場所に、安全に交代できる影を呼ぶ。
     bool SpawnEscapeShadow(ABossEnemyCharacter& _boss, AActor& _target, bool _panic, bool _stuck, double _now);

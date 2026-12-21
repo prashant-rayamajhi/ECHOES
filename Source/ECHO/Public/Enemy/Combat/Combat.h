@@ -29,13 +29,19 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type _reason) override;
 
     //刀身に合わせてオーラを表示する。
-    void BeginBladeAura(UMaterialInterface* _material, class UNiagaraSystem* _mist, float _scale);
+    void BeginBladeAura(UMaterialInterface* _material, class UNiagaraSystem* _mist, float _scale, float _formTime);
+
+    //アニメーションの進み具合を刀身のマテリアルへ渡す。
+    void UpdateBladeForm();
 
     //攻撃終了時に剣の見た目を戻す。
     void EndBladeAura();
 
     //表示中の刀身だけに幅と明るさを反映する。
-    void SetBladeGlow(float _width, float _glow);
+    void SetBladeGlow(float _width, float _glow, float _charge = 0.f);
+
+    //刀の長さを除いた分だけ光を伸ばす。
+    void SetAuraRange(float _range);
 
     //剣の攻撃判定を有効にする。
     void BeginHitWindow(float _damageScale = 1.0f, FName _bone = NAME_None, FVector _tip = FVector::ZeroVector, bool _leftBlade = false);
@@ -236,6 +242,17 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInterface> m_savedOverlay;
+
+    //刀身を作る間だけ預かる、剣の元のマテリアル。
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UMaterialInterface>> m_savedBladeMaterials;
+
+    //刀が形になるまでの長さと、開始した時刻。
+    float m_bladeFormTime = 0.f;
+
+    //切っ先から先に足す光の長さ。
+    float m_auraExtra = 0.f;
+    double m_bladeFormStart = 0.;
 
     //この一振りで作ったオーラと煙。
     UPROPERTY(Transient)

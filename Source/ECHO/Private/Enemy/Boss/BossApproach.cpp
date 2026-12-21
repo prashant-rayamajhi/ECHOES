@@ -85,6 +85,8 @@ void UBossApproach::UpdateSword()
 void UBossApproach::ShowSword()
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority()) { return; }
+	const auto* boss = Cast<ABossEnemyCharacter>(GetOwner());
+	if (boss && boss->IsInIntro()) { return; }
 	m_swordOut = true;
 	UpdateSword();
 }
