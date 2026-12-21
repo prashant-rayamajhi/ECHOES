@@ -6,7 +6,7 @@
 
 敵を強くするだけでなく、プレイヤーが「攻撃を読む・避ける・反撃する」ための間を作ることを目標にしています。判断や状態管理をC++で扱い、攻撃データ・アニメーション・見た目・音はBlueprintや各種アセットで調整する構成です。
 
-**[ゲームをダウンロード](https://github.com/prashant-rayamajhi/ECHOES/releases/latest) · [担当範囲](#担当範囲) · [設計と理由](#技術的に工夫した点と設計理由) · [主要コード](#特に見てほしいコード) · [BP設定](docs/BlueprintSetup.md) · [今回の更新](#今回の更新)**
+**[起動手順](#windows版のダウンロード起動) · [ゲームをダウンロード](https://github.com/prashant-rayamajhi/ECHOES/releases/latest) · [担当範囲](#担当範囲) · [設計と理由](#技術的に工夫した点と設計理由) · [主要コード](#特に見てほしいコード) · [BP設定](docs/BlueprintSetup.md) · [今回の更新](#今回の更新)**
 
 ## 基本情報
 
@@ -19,25 +19,37 @@
 | 使用言語・環境 | C++、Blueprint、Visual Studio、Windows |
 | 主な技術 | Behavior Tree、Blackboard、GAS、AnimMontage、AnimNotify、Navigation、UMG、Niagara |
 | 公開内容 | 敵担当部分のC++ソース106ファイル、設計・BP設定資料、Windows Shipping版 |
-| 公開ソースの更新日 | 2026年12月21日 |
+| ソース・配布版の更新日 | 2026年12月21日 · [Windows 64ビット版 v0.4.0](https://github.com/prashant-rayamajhi/ECHOES/releases/tag/v0.4.0-windows-20261221) |
 
 ## 今回の公開範囲
 
 敵担当のソースと資料を公開しています。プレイヤー・分身本体・イベント・共通GASのソース、編集用Contentは含めていません。BPで設定する箇所は資料で説明しています。
 
-2026年12月21日に、元プロジェクトの `50818a28` と、その後ローカルに保存した敵の変更を反映しました。Windows配布版のビルド記録は[11月12日の更新記録](docs/Update_20261112.md)を参照してください。
+2026年12月21日に、元プロジェクトの `50818a28` と、その後ローカルに保存した敵の変更を反映しました。同日にWindows版も更新しました。
 
 GitHubの「Code → Download ZIP」は閲覧用ソースです。ゲーム実行ファイルや、単体でビルドできる完全なUEプロジェクトではありません。
 
 ## Windows版のダウンロード・起動
 
-1. [最新Release](https://github.com/prashant-rayamajhi/ECHOES/releases/latest)のAssetsから、`ECHOES-Windows.zip.001`、`ECHOES-Windows.zip.002`、`Join-ECHOES.cmd`を同じフォルダへ保存します。
-2. `Join-ECHOES.cmd`を実行し、作成された`ECHOES-Windows.zip`をすべて展開します。
-3. 展開先の`Echoes/Echoes.exe`を起動します。ECHO・Engineフォルダも必要なので、exeだけ移動しないでください。
+**v0.4.0 ｜ Windows 64ビット ｜ ダウンロード約3.71 GB ｜ 作業用の空き容量は12 GB以上を推奨**
 
-7-Zipを使う場合は、2つの分割ファイルを揃えて`.001`を開き、直接展開することもできます。結合・展開中は10GB以上の空き容量を目安にしてください。Visual C++ランタイムが必要な場合は、同梱の`Engine/Extras/Redist/en-us/vc_redist.x64.exe`を使用できます。
+1. 新しいフォルダを作り、[ECHOES-Windows.zip.001](https://github.com/prashant-rayamajhi/ECHOES/releases/download/v0.4.0-windows-20261221/ECHOES-Windows.zip.001)、[ECHOES-Windows.zip.002](https://github.com/prashant-rayamajhi/ECHOES/releases/download/v0.4.0-windows-20261221/ECHOES-Windows.zip.002)、[Join-ECHOES.cmd](https://github.com/prashant-rayamajhi/ECHOES/releases/download/v0.4.0-windows-20261221/Join-ECHOES.cmd) の3つを保存します。
+2. ダウンロードがすべて終わったら、`Join-ECHOES.cmd` をダブルクリックします。作成された `ECHOES-Windows.zip` を右クリックし、「すべて展開」を選びます。
+3. 展開先の `Echoes` フォルダを開き、**`Echoes.exe`** を起動します。同じ場所にある `ECHO` と `Engine` フォルダも必要です。
+4. タイトル画面で **Game Start** を選ぶと、墓地エリアからプレイできます。
 
-`SHA256SUMS.txt`はダウンロードしたファイルの照合用です。GitHubの自動生成する「Source code」はゲーム本体ではありません。
+<details>
+<summary>7-Zipを使う場合・起動できない場合・ファイルの照合</summary>
+
+- **7-Zipを使う場合**　分割ファイルを2つとも同じ場所に保存し、`.001` を7-Zipで開いて直接展開できます。結合用のコマンドファイルは不要です。
+- **Visual C++ ランタイムが必要と表示された場合**　`Echoes/Engine/Extras/Redist/en-us/vc_redist.x64.exe` を実行してください。
+- **ダウンロードしたファイルの確認**　照合用の [SHA256SUMS.txt](https://github.com/prashant-rayamajhi/ECHOES/releases/download/v0.4.0-windows-20261221/SHA256SUMS.txt) を配布しています。
+
+</details>
+
+### v0.4.0 の動作確認
+
+配布用ZIPを展開し、全25ファイルが配布前のデータと一致することをSHA-256で確認しました。展開した実行ファイルから墓地エリアまで進み、HPゲージの表示と、マウス操作で剣を振れることを確認しました。ボス戦と全編の通しプレイは今回の確認範囲に含まれていません。
 
 ## 担当範囲
 
@@ -67,7 +79,6 @@ GitHubの「Code → Download ZIP」は閲覧用ソースです。ゲーム実�
 - **分身の挑発と反撃**　敵は攻撃中の相手を維持し、次の対象選択で挑発した分身を優先します。プレイヤー本人が挑発中の敵に攻撃を当てると、その敵に本人への反撃時間が生まれます。[対象選択の処理](Source/ECHO/Private/Enemy/AI/EnemyTargeting.cpp)
 - **飛行雑魚敵の間合い**　床と壁を調べながら高度を保ち、射撃距離に合わせて前後・左右へ動きます。高さや射程は敵ごとにBPで設定できます。[飛行処理](Source/ECHO/Private/Enemy/Minion/FlyingMinion.cpp)
 - **アニメーションと演出**　ボスの刀のオーラ、敵の死亡フェード、盾の引き寄せをアニメーション通知から呼び出すコードを追加しました。[通知の実装](Source/ECHO/Private/Enemy/Animation)
-- 今回は公開ソースと設定資料を更新しました。このスナップショットのビルド・Play検証、Windows配布版の再作成は行っていません。
 
 ## 技術的に工夫した点と設計理由
 
